@@ -55,10 +55,12 @@ python -m http.server 8000              # open http://localhost:8000
 
 (`index.html` direct openen vanuit de verkenner werkt ook.)
 
-**Automatisch verversen:** de GitHub Action `.github/workflows/dashboard.yml` rekent elk uur alle
-timeframes opnieuw door en publiceert het dashboard op GitHub Pages. Zet daarvoor eenmalig
-*Settings → Pages → Source* op **GitHub Actions**. Let op: GitHub pauzeert geplande workflows in een
-publiek repo na 60 dagen zonder activiteit in het repo.
+**Live en automatisch verversen:** het dashboard staat op
+**https://alicetin1905-ux.github.io/KronosChart/** (GitHub Pages, *Deploy from a branch: main*).
+De GitHub Action `.github/workflows/dashboard.yml` rekent elk uur alle timeframes en de agent opnieuw door
+en commit `data/` naar `main`, waarna Pages de site automatisch bijwerkt. Handmatig starten kan via
+*Actions → Dashboard bijwerken → Run workflow*. Let op: GitHub pauzeert geplande workflows in een publiek
+repo na 60 dagen zonder activiteit; de commits van de workflow zelf tellen daar niet altijd voor mee.
 
 | Timeframe | Vooruit | Horizon |
 |---|---|---|
@@ -189,7 +191,7 @@ build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
 kronos_agent.py           # agent: combineert alle timeframes, ±5% kansen (gekalibreerd/ruw/historisch)
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
-.github/workflows/        # elk uur voorspellingen verversen en naar GitHub Pages publiceren
+.github/workflows/        # elk uur voorspellingen verversen en data/ naar main committen
 model/                    # Kronos modelcode, overgenomen van shiyu-coder/Kronos (MIT, commit 67b630e)
 docs/                     # voorbeeldcharts
 ```
