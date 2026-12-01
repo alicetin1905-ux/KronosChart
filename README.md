@@ -26,7 +26,7 @@ elke TF-tegel. Bij elke live prijstick loopt er een datapuls van elke TF naar de
 van die TF, grootte = gewicht in het signaal, oranje = contextlengtes oneens (telt niet mee), gestippeld =
 1D/1W als context, grijs = verlopen voorspelling. Hover over een tegel om zijn draad te markeren.
 
-- **Grafiek met de voorspelling van de agent** (schakelaar 24 uur · 1H / 5 dagen · 4H): live candles met de
+- **Grafiek met de voorspelling van de agent** (schakelaar 5 dagen · 4H (standaard) / 24 uur · 1H): live candles met de
   voorspellingskegel van de agent, dus de gekalibreerde paden als 25–75%- en 10–90%-banden plus de mediaan, en
   de +5%-, −5%- en referentieniveaus als lijnen. Zo zie je in één oogopslag hoe ver de kegel van de grenzen af
   blijft en waar de live prijs zich bevindt.

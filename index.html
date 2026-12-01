@@ -800,7 +800,7 @@
   }
 
   // ---------------------------------------------------------------- agent-grafiek
-  let agentChart = null, agentHz = 0;
+  let agentChart = null, agentHz = 1;   // standaard: 5 dagen · 4H
   const agentHorizon = () => {
     const h = (DATA.agent && DATA.agent.horizons) || [];
     return h.length ? h[Math.min(agentHz, h.length - 1)] : null;
