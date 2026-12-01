@@ -7,10 +7,11 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 
 `index.html` is een live dashboard met een tabblad per timeframe: **15m, 30m, 1H, 4H, 1D en 1W**.
 
-- **Vaste titelbalk** met de live BTC-prijs en een tegel per timeframe. Een tegel is **groen bij een bullish**
+- **Vaste titelbalk** met de live BTC-prijs, een klok in Belgische tijd en een tegel per timeframe. Een tegel is **groen bij een bullish**
   en **rood bij een bearish** Kronos-voorspelling. Hij toont de verwachte % verandering, het koersdoel, P(hoger)
   en of de live prijs sinds de start van de voorspelling met of tegen de voorspelling in beweegt (✓ / ✗).
   Klik op een tegel (of gebruik ← / →) om naar dat tabblad te gaan.
+- **Alle tijden in Belgische tijd** (Europe/Brussels: UTC+1, in de zomer UTC+2), ongeacht de tijdzone van je toestel.
 - **Chart per tabblad** (TradingView Lightweight Charts) met live candles en volume van OKX (elke 10 s
   ververst), de Kronos-candles (mediaan), de mediane koerslijn en de 25–75% en 10–90% banden.
 - Daaronder kaarten met startprijs, doel, bereik, kans hoger, verwachte top/bodem en hoe de live prijs zich
