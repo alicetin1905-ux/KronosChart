@@ -94,6 +94,10 @@ def calibrated_touch(paths: np.ndarray, hist: pd.DataFrame, ref: float, pct: flo
     out = touch_stats(ref * np.exp(log_high), ref * np.exp(log_low), ref, pct)
     end = ref * np.exp(log_close[:, -1])
     out["p10_end"], out["p90_end"] = float(np.percentile(end, 10)), float(np.percentile(end, 90))
+    # voorspellingskegel van de agent: percentielen van de close per candle (voor de grafiek)
+    closes = ref * np.exp(log_close)
+    out["path"] = {f"p{q}": [round(float(v), 1) for v in np.percentile(closes, q, axis=0)]
+                   for q in (10, 25, 50, 75, 90)}
     return out
 
 

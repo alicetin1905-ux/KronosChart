@@ -23,6 +23,10 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle timeframes tot één indicator
 (`kronos_agent.py`, draait elk uur mee):
 
+- **Grafiek met de voorspelling van de agent** (schakelaar 24 uur · 1H / 5 dagen · 4H): live candles met de
+  voorspellingskegel van de agent, dus de gekalibreerde paden als 25–75%- en 10–90%-banden plus de mediaan, en
+  de +5%-, −5%- en referentieniveaus als lijnen. Zo zie je in één oogopslag hoe ver de kegel van de grenzen af
+  blijft en waar de live prijs zich bevindt.
 - **Signaal intraday:** LONG-BIAS, SHORT-BIAS of NEUTRAAL. Dit is een gewogen score uit de kans op stijging van
   15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen als trendcontext, en de agent waarschuwt als
   die tegen de intraday-bias ingaan.
