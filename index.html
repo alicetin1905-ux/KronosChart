@@ -132,7 +132,15 @@
   .wires .w { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .4; transition: opacity .15s, stroke-width .15s; }
   .wires .w.bullish { stroke: var(--bull); } .wires .w.bearish { stroke: var(--bear); }
   .wires .w.mixed { stroke: var(--band); opacity: .3; }
-  .wires .w.ctx { stroke-dasharray: 3 3; }
+  .wires .w.ctx { stroke-dasharray: 3 3; stroke: var(--muted); opacity: .35; }
+  .wires circle.ctxw { fill: var(--muted); } .wires .pulse.ctxw { color: var(--muted); }
+  .tile.ctx .pct small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .tile.ctx .dir { font-size: 10px; letter-spacing: .8px; }
+  .tile.ctx .sub { font-size: 11px; }
+  .tile.ctx .noedge { color: var(--band); }
+  .htf-warn { background: rgba(245,166,35,.08); border: 1px solid rgba(245,166,35,.35); border-radius: 10px;
+              padding: 10px 14px; margin-bottom: 10px; font-size: 13px; line-height: 1.55; }
+  .htf-warn b { color: var(--band); }
   .wires .w.stale { stroke: var(--faint); opacity: .3; }
   .wires .w.hot { opacity: 1; stroke-width: 2.2; }
   .wires circle.bullish { fill: var(--bull); } .wires circle.bearish { fill: var(--bear); }
@@ -270,6 +278,7 @@
     .agent-grid { grid-template-columns: minmax(0, 1fr); }
     .fut-grid { grid-template-columns: minmax(0, 1fr); }
     .tile.agent .agent-extra { display: none; }
+    .tile.ctx .pct small { display: none; }
     .sig { font-size: 24px; }
     .price .last { font-size: 18px; }
     .meta { display: none; }
@@ -319,6 +328,7 @@
   const nf0 = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
   const fmtP = v => v == null ? "—" : nf1.format(v);
   const fmtP0 = v => v == null ? "—" : nf0.format(v);
+  const nlp = v => String(v).replace(".", ",");
   const fmtPct = (v, d = 2) => v == null ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d).replace(".", ",") + "%";
   // Alle tijden in Belgische tijd (Europe/Brussels: UTC+1, zomertijd UTC+2), ongeacht het apparaat.
   const TZ = "Europe/Brussels";
@@ -408,6 +418,17 @@
 
   const tabOrder = () => (DATA.agent ? ["agent"] : []).concat(DATA.order);
   const isTab = l => l === "agent" ? !!DATA.agent : !!DATA.timeframes[l];
+  // 1D/1W: walk-forward tests (zie README) lieten geen voorspelkracht zien. Deze tegels tonen daarom
+  // context (afstand tot het gemiddelde) en wat er historisch gemiddeld gebeurde, niet Kronos' doel.
+  const HTF_TEST = {
+    "1D": { n: 158, period: "2020–2026", h: "30d", hit: 49, up: 57, mean: 3.9, err: 26.1, naive: 13.3, cover: 11 },
+    "1W": { n: 74, period: "2022–2026", h: "12w", hit: 50, up: 57, mean: 10.2, err: 25.8, naive: 19.2, cover: 26 },
+  };
+  const isHTF = label => label in HTF_TEST;
+  const ctxMean = tf => {
+    const c = tf.history.slice(-tf.lookback).map(h => h[4]);
+    return c.reduce((a, b) => a + b, 0) / c.length;
+  };
   const SIG = {
     "LONG-BIAS": { cls: "bullish", short: "▲ LONG", text: "LONG-BIAS" },
     "SHORT-BIAS": { cls: "bearish", short: "▼ SHORT", text: "SHORT-BIAS" },
@@ -446,6 +467,23 @@
       const consTip = cons ? ` Contextlengtes ${cons.members.map(m => m.lookback).join("/")}: ` +
         cons.members.map(m => m.direction === "bullish" ? "▲" : "▼").join("") +
         (cons.consistent ? " (eens)." : " (oneens: telt niet mee in het agent-signaal).") : "";
+      if (isHTF(label)) {
+        const T = HTF_TEST[label], m = ctxMean(tf), dev = (s.last_close / m - 1) * 100;
+        const unit = label === "1D" ? "d" : "w";
+        const tipH = `${label} is context: in de walk-forward test (${T.n} vensters, ${T.period}) had Kronos hier geen voorspelkracht ` +
+          `(richting ${T.hit}% goed vs. altijd-long ${T.up}%, fout ${nlp(T.err)}% vs. ${nlp(T.naive)}% voor "prijs blijft gelijk"). ` +
+          `De prijs staat ${fmtPct(dev, 1)} t.o.v. het gemiddelde van de laatste ${tf.lookback} candles (${fmtP0(m)}). ` +
+          `Kronos zegt ${fmtPct(s.change_pct)} binnen ${horizon}; historisch was het gemiddeld ${fmtPct(T.mean, 1)}.`;
+        return `<button class="tile neutral ctx" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
+                  aria-selected="false" title="${tipH}">
+          <div class="row"><span class="tf">${label}</span><span class="dir">◇<span class="word"> CONTEXT</span></span></div>
+          <div class="pct">${fmtPct(dev, 1)}<small> vs ${tf.lookback}${unit}-gem.</small></div>
+          <div class="sub">Kronos ${fmtPct(s.change_pct, 0)} <span class="noedge">geen edge</span></div>
+          <div class="sub">hist. ${T.h}: gem. ${fmtPct(T.mean, 1)}</div>
+          <div class="live" data-live="${label}">live —</div>
+          ${sparkline(tf)}
+        </button>`;
+      }
       return `<button class="tile ${dir}${cons && !cons.consistent ? " mixed" : ""}" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
                 aria-selected="false" title="${tip}${consTip}">
         <div class="row"><span class="tf">${label}${consTxt ? `<span class="cons">${consTxt}</span>` : ""}</span><span class="dir">${dir === "bullish" ? "▲<span class=\"word\"> BULLISH</span>" : "▼<span class=\"word\"> BEARISH</span>"}</span></div>
@@ -547,7 +585,7 @@
         pts = [[T.cx, T.t], [T.cx, gy], [gx, gy], [gx, A.b]];
       }
       const info = wireInfo(x.label);
-      const tone = info.mixed ? "mixed" : info.dir;
+      const tone = info.ctx ? "ctxw" : info.mixed ? "mixed" : info.dir;
       const path = document.createElementNS(SVGNS, "path");
       path.setAttribute("d", roundPath(pts));
       path.setAttribute("class", `w ${info.dir}${info.mixed ? " mixed" : ""}${info.ctx ? " ctx" : ""}`);
@@ -630,6 +668,12 @@
       const el = document.querySelector(`[data-live="${label}"]`);
       if (!el) continue;
       const move = (livePrice / s.last_close - 1) * 100;
+      if (isHTF(label)) {
+        const m = ctxMean(tf), devNow = (livePrice / m - 1) * 100;
+        el.innerHTML = `live ${fmtPct(devNow, 1)}<span class="word"> vs gem.</span>`;
+        el.title = `Prijs nu ${fmtP(livePrice)} t.o.v. het ${tf.lookback}-candle-gemiddelde ${fmtP(m)}`;
+        continue;
+      }
       const withFc = (move >= 0) === (s.direction === "bullish");
       const expired = now > s.horizon_end + tf.bar_seconds;
       el.innerHTML = `live ${fmtPct(move)} <span class="${withFc ? "ok" : "no"}">${withFc ? "✓<span class=\"word\"> volgt</span>" : "✗<span class=\"word\"> tegen</span>"}</span>`;
@@ -678,7 +722,11 @@
           <div class="card"><h3>Timeframes</h3><div id="ag-tfs"></div></div>
         </div>
         <div class="card fut-card"><h3><span>Futures-context · positionering op OKX</span><span id="ag-fut-label"></span></h3>
-          <div class="fut-grid" id="ag-fut"></div></div>
+          <div class="fut-grid" id="ag-fut"></div>
+          <div class="tr-note">Ter informatie, geen signaal. Getest over alle gratis OKX-historie (funding okt–nov, OI en
+          long/short jul–nov 2026, taker sep–nov): geen van deze regels had aantoonbare voorspelkracht voor de 24 uur of
+          5 dagen erna. OI vs prijs kwam het dichtst in de buurt (t = 1,8 op 24 uur, te weinig gevallen). Zie
+          <code>futures_backtest.py</code>.</div></div>
         <div class="card tr-card"><h3><span>Track record · worden de voorspellingen waargemaakt?</span></h3>
           <div id="ag-track"></div></div>
         <p class="note"><b>Hoe rekent de agent?</b> <b>Gekalibreerd</b> (vet) = Kronos' mediane koerspad als richting, plus
@@ -686,8 +734,8 @@
         echte volatiliteit en uitschieters binnen de candle. <b>Kronos ruw</b> = de eigen gesamplede Kronos-paden; die onderschatten
         de volatiliteit. <b>Historisch</b> = hoe vaak BTC in die periode binnen dezelfde horizon ±5% raakte, zonder model.
         "Eerst" = welk niveau als eerste geraakt wordt. <b>Futures-context</b> vergelijkt funding, open interest,
-        long/short-verhouding en taker-volume met de afgelopen 30 dagen. Dit zijn vuistregels als extra context; ze
-        veranderen de Kronos-kansen niet. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
+        long/short-verhouding en taker-volume met de afgelopen 30 dagen. Dit zijn vuistregels ter informatie; in onze
+        test hadden ze geen aantoonbare voorspelkracht en ze veranderen de Kronos-kansen niet. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
         15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen alleen als trendcontext. <b>Geen financieel advies.</b></p>
       </section>` + DATA.order.map(label => `
       <section class="panel" id="panel-${label}" role="tabpanel" aria-labelledby="tab-${label}">
@@ -701,6 +749,7 @@
             <span><i style="background:${BAND_OUTER};outline:1px dashed ${C.band}"></i>10–90%</span>
           </div>
         </div>
+        ${isHTF(label) ? `<div class="htf-warn" id="warn-${label}"></div>` : ""}
         <div class="chart-wrap">
           <div class="chart-badge" id="badge-${label}"></div>
           <div class="chart" id="chart-${label}"></div>
@@ -720,10 +769,22 @@
     const dirCls = s.direction === "bullish" ? "bull-t" : "bear-t";
     document.getElementById("sub-" + label).textContent =
       `${DATA.model} voorspelling · ${tf.pred_len} candles (${horizon}) vooruit · gemaakt ${ago(tf.generated_at)}`;
-    document.getElementById("badge-" + label).innerHTML =
+    document.getElementById("badge-" + label).innerHTML = isHTF(label) ?
+      `<span class="big">Kronos ${fmtPct(s.change_pct)} <span style="color:var(--band)">· geen edge</span></span><br>` +
+      `start ${fmtP(s.last_close)} → mediaan ${fmtP(s.median_close_end)}<br>` +
+      `historisch gem. ${fmtPct(HTF_TEST[label].mean, 1)} over dezelfde horizon` :
       `<span class="big ${dirCls}">${s.direction === "bullish" ? "▲ BULLISH" : "▼ BEARISH"} ${fmtPct(s.change_pct)}</span><br>` +
       `start ${fmtP(s.last_close)} → doel ${fmtP(s.median_close_end)}<br>` +
       `P(hoger) ${Math.round(s.prob_up * 100)}% · 10–90% ${fmtP0(s.p10_close_end)}–${fmtP0(s.p90_close_end)}`;
+    const warn = document.getElementById("warn-" + label);
+    if (warn) {
+      const T = HTF_TEST[label], m = ctxMean(tf);
+      warn.innerHTML = `<b>Context, geen voorspelling.</b> In de walk-forward test (${T.n} vensters, ${T.period}) had Kronos op ${label} ` +
+        `geen voorspelkracht: richting ${T.hit}% goed (altijd long: ${T.up}%), gemiddelde fout ${nlp(T.err)}% tegen ${nlp(T.naive)}% voor ` +
+        `"prijs blijft gelijk", en maar ${T.cover}% van de uitkomsten viel binnen de 10–90% band. Kronos trekt de prijs hier vooral terug ` +
+        `naar het gemiddelde van de laatste ${tf.lookback} candles (${fmtP0(m)}, nu ${fmtPct((s.last_close / m - 1) * 100, 1)}). ` +
+        `Historisch was het gemiddeld ${fmtPct(T.mean, 1)} over ${T.h.replace("d", " dagen").replace("w", " weken")}.`;
+    }
     const now = Date.now() / 1000;
     const done = Math.min(tf.pred_len, Math.max(0, Math.floor((now - tf.context_end) / tf.bar_seconds)));
     const fcNow = forecastAt(tf, now);
@@ -1085,7 +1146,7 @@
     if (!f) { box.innerHTML = '<div class="fut-item">Futures-data niet beschikbaar bij de laatste update.</div>'; return; }
     document.getElementById("ag-fut-label").innerHTML =
       `<span class="pill ${f.score > 0 ? "up" : f.score < 0 ? "down" : "range"}">${f.label} (${f.score > 0 ? "+" : ""}${f.score})</span>` +
-      (f.breakout_pressure ? ' <span class="pill unclear">squeeze-druk</span>' : "");
+      (f.breakout_pressure ? ' <span class="pill unclear">squeeze-druk</span>' : "") + ' <span class="pill range">info</span>';
     const fmtV = it => {
       if (it.key === "funding") return (it.value >= 0 ? "+" : "−") + Math.abs(it.value).toFixed(4).replace(".", ",") + "%";
       if (it.key === "oi") return fmtPct(it.value, 1);
