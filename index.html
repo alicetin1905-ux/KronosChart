@@ -147,6 +147,15 @@
   .tile .cons { font-size: 10.5px; font-family: var(--mono); color: var(--muted); margin-left: 6px; font-weight: 500; }
   .tile.mixed .cons { color: var(--band); }
   .cons-dots { font-family: var(--mono); letter-spacing: 1px; }
+  .ag-chart-card { margin-bottom: 12px; }
+  .ag-chart-wrap { height: min(52vh, 520px); min-height: 340px; margin-top: 8px; border-radius: 10px; }
+  .ag-legend { margin-top: 2px; }
+  .legend i.sw-inner { background: #4f3e22; }
+  .legend i.sw-outer { background: #302a22; outline: 1px dashed var(--band); }
+  .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; text-transform: none; letter-spacing: 0; }
+  .seg button { background: none; border: 0; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+  .seg button:focus-visible { outline: 2px solid var(--fc); }
   .tr-card { margin-top: 12px; }
   .ptable span.dim { color: var(--faint); font-weight: 400; }
   .ptable td.main.bull-t, .ptable td.bull-t { color: var(--bull); }
@@ -435,6 +444,22 @@
     main.innerHTML = `
       <section class="panel" id="panel-agent" role="tabpanel" aria-labelledby="tab-agent">
         <div class="panel-head"><h1>Kronos-agent · ±5% indicator<small id="sub-agent"></small></h1></div>
+        <div class="card ag-chart-card">
+          <h3><span>Voorspelling van de agent</span>
+            <span class="seg" role="group" aria-label="Horizon" id="ag-seg"></span></h3>
+          <div class="legend ag-legend">
+            <span><i style="background:var(--bull)"></i>live candles</span>
+            <span><i style="background:var(--fc);height:3px"></i>agent-mediaan</span>
+            <span><i class="sw-inner"></i>25–75%</span>
+            <span><i class="sw-outer"></i>10–90%</span>
+            <span><i style="background:var(--bull);height:2px"></i>+5%</span>
+            <span><i style="background:var(--bear);height:2px"></i>−5%</span>
+          </div>
+          <div class="chart-wrap ag-chart-wrap">
+            <div class="chart-badge" id="ag-chart-badge"></div>
+            <div class="chart" id="ag-chart"></div>
+          </div>
+        </div>
         <div class="agent-grid">
           <div class="card" id="ag-signal"></div>
           <div class="card" id="ag-h0"></div>
@@ -590,6 +615,131 @@
       charts[label].liveLoaded = true;
       setHistory(label, rows);
     } catch (e) { console.warn("live candles", label, e); }
+  }
+
+  // ---------------------------------------------------------------- agent-grafiek
+  let agentChart = null, agentHz = 0;
+  const agentHorizon = () => {
+    const h = (DATA.agent && DATA.agent.horizons) || [];
+    return h.length ? h[Math.min(agentHz, h.length - 1)] : null;
+  };
+
+  function renderAgentSeg() {
+    const h = (DATA.agent && DATA.agent.horizons) || [];
+    const seg = document.getElementById("ag-seg");
+    if (!seg) return;
+    seg.innerHTML = h.map((z, i) =>
+      `<button type="button" data-hz="${i}" aria-pressed="${i === agentHz}">${z.name} · ${z.tf}</button>`).join("");
+    seg.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      agentHz = +b.dataset.hz;
+      renderAgentSeg();
+      setAgentChart();
+    }));
+  }
+
+  function makeAgentChart() {
+    const el = document.getElementById("ag-chart");
+    if (!el || agentChart) return;
+    const chart = LightweightCharts.createChart(el, {
+      autoSize: true,
+      layout: { background: { type: "solid", color: C.bg }, textColor: C.text, fontFamily: "Inter, system-ui, sans-serif", fontSize: 12 },
+      grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
+      rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.08, bottom: 0.16 } },
+      timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 3 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      localization: { locale: "nl-NL", priceFormatter: p => nf1.format(p) },
+    });
+    const area = top => chart.addAreaSeries({
+      topColor: top, bottomColor: top, lineColor: "rgba(0,0,0,0)", lineWidth: 1,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    const p90 = area(BAND_OUTER), p75 = area(BAND_INNER), p25 = area(BAND_OUTER), p10 = area(C.bg);
+    const volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
+    const edge = () => chart.addLineSeries({
+      color: C.band, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    const e90 = edge(), e10 = edge();
+    const candles = chart.addCandlestickSeries({
+      upColor: C.bull, downColor: C.bear, borderUpColor: C.bull, borderDownColor: C.bear,
+      wickUpColor: C.bull, wickDownColor: C.bear, priceLineVisible: true, priceLineColor: "#8a93a6",
+      // de ±5%-niveaus altijd in beeld houden
+      autoscaleInfoProvider: original => {
+        const r = original(), h = agentHorizon();
+        if (r && h) {
+          r.priceRange.minValue = Math.min(r.priceRange.minValue, h.dn_level * 0.995);
+          r.priceRange.maxValue = Math.max(r.priceRange.maxValue, h.up_level * 1.005);
+        }
+        return r;
+      },
+    });
+    const median = chart.addLineSeries({
+      color: C.fc, lineWidth: 3, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: "agent",
+    });
+    agentChart = { chart, candles, volume, median, p90, p75, p25, p10, e90, e10, lines: [], tf: null, fitted: false, live: false };
+  }
+
+  function setAgentHistory(rows) {
+    const c = agentChart, h = agentHorizon();
+    if (!c || !h || !rows.length) return;
+    const tf = DATA.timeframes[h.tf];
+    c.candles.setData(rows.map(r => ({ time: lt(r.t), open: r.o, high: r.h, low: r.l, close: r.c })));
+    c.volume.setData(rows.map(r => ({ time: lt(r.t), value: r.v, color: r.c >= r.o ? "rgba(22,199,132,.3)" : "rgba(234,57,67,.3)" })));
+    c.candles.setMarkers([{ time: lt(tf.context_end), position: "aboveBar", color: C.fc, shape: "arrowDown", text: "agent start" }]);
+    if (!c.fitted) {
+      const nHist = window.innerWidth < 640 ? Math.round(tf.pred_len * 1.2) : Math.round(tf.pred_len * 2);
+      const idx = rows.findIndex(r => r.t >= tf.context_end);
+      const anchor = idx >= 0 ? idx : rows.length - 1;
+      c.chart.timeScale().setVisibleRange({
+        from: lt(rows[Math.max(0, anchor - nHist)].t),
+        to: lt(tf.forecast[tf.forecast.length - 1][0]),
+      });
+      c.fitted = true;
+    }
+  }
+
+  async function refreshAgentCandles() {
+    const h = agentHorizon();
+    if (!agentChart || !h) return;
+    const tf = DATA.timeframes[h.tf];
+    try {
+      const d = await okx(`/candles?instId=${INST}&bar=${tf.bar}&limit=300`);
+      if (agentHorizon() !== h) return;  // intussen omgeschakeld
+      agentChart.live = true;
+      setAgentHistory(d.map(r => ({ t: +r[0] / 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })).reverse());
+    } catch (e) { console.warn("agent candles", e); }
+  }
+
+  function setAgentChart() {
+    const h = agentHorizon(), c = agentChart;
+    if (!h || !c) return;
+    const tf = DATA.timeframes[h.tf];
+    const path = tf && tf.range && tf.range.cal && tf.range.cal.path;
+    if (c.tf !== h.tf) { c.tf = h.tf; c.fitted = false; c.live = false; }
+    const badge = document.getElementById("ag-chart-badge");
+    if (!path) {
+      badge.innerHTML = "De voorspellingskegel verschijnt na de volgende update van de data.";
+      [c.p90, c.p75, c.p25, c.p10, c.e90, c.e10, c.median].forEach(s => s.setData([]));
+    } else {
+      const start = { time: lt(tf.context_end), value: h.ref };
+      const line = arr => [start, ...arr.map((v, i) => ({ time: lt(tf.forecast[i][0]), value: v }))];
+      c.p90.setData(line(path.p90)); c.p75.setData(line(path.p75));
+      c.p25.setData(line(path.p25)); c.p10.setData(line(path.p10));
+      c.e90.setData(line(path.p90)); c.e10.setData(line(path.p10));
+      c.median.setData(line(path.p50));
+      const vcls = h.verdict_key === "up" ? "bull-t" : h.verdict_key === "down" ? "bear-t" : "";
+      const med = path.p50[path.p50.length - 1];
+      badge.innerHTML =
+        `<span class="big ${vcls}">${h.verdict}</span><br>` +
+        `binnen ${h.name}: +5% ${p100(h.cal.p_up)} · −5% ${p100(h.cal.p_dn)} · in range ${p100(h.cal.p_none)}<br>` +
+        `agent-mediaan einde ${fmtP(med)} (${fmtPct((med / h.ref - 1) * 100)})`;
+    }
+    c.lines.forEach(l => c.candles.removePriceLine(l));
+    c.lines = [[h.up_level, C.bull, "+5%", 0], [h.ref, "#8a93a6", "ref", 2], [h.dn_level, C.bear, "−5%", 0]].map(([p, col, t, st]) =>
+      c.candles.createPriceLine({ price: p, color: col, lineWidth: st ? 1 : 2, lineStyle: st, axisLabelVisible: true, title: t }));
+    if (!c.live) setAgentHistory(tf.history.map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] })));
+    refreshAgentCandles();
   }
 
   function fillAgent() {
@@ -764,6 +914,9 @@
     document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + label));
     if (label === "agent") {
       fillAgent();
+      makeAgentChart();
+      renderAgentSeg();
+      setAgentChart();
       if (push) history.replaceState(null, "", "#agent");
       return;
     }
@@ -822,7 +975,10 @@
     select(isTab(start) ? start : DATA.order[0], false);
     refreshTicker();
     setInterval(refreshTicker, 4000);
-    setInterval(() => active && active !== "agent" && refreshLiveCandles(active), 10000);
+    setInterval(() => {
+      if (active === "agent") refreshAgentCandles();
+      else if (active) refreshLiveCandles(active);
+    }, 10000);
     refreshFutures();
     setInterval(refreshFutures, 60000);
     // nieuwe voorspellingen ophalen (de data wordt periodiek opnieuw gegenereerd)
