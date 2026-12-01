@@ -1,0 +1,10 @@
+# Installeer eerst PyTorch voor jouw platform (CPU volstaat): https://pytorch.org/get-started/locally/
+torch>=2.0.0
+numpy
+pandas
+einops==0.8.1
+huggingface_hub>=0.33.1
+safetensors>=0.6.2
+matplotlib>=3.9
+tqdm
+requests

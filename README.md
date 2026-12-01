@@ -1,0 +1,179 @@
+# KronosChart: Kronos-voorspellingen op de BTC futures chart
+
+Dit repo past het [Kronos](https://github.com/shiyu-coder/Kronos) foundation model (een model voor
+candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** chart.
+
+## Dashboard
+
+`index.html` is een live dashboard met een tabblad per timeframe: **15m, 30m, 1H, 4H, 1D en 1W**.
+
+- **Vaste titelbalk** met de live BTC-prijs en een tegel per timeframe. Een tegel is **groen bij een bullish**
+  en **rood bij een bearish** Kronos-voorspelling. Hij toont de verwachte % verandering, het koersdoel, P(hoger)
+  en of de live prijs sinds de start van de voorspelling met of tegen de voorspelling in beweegt (✓ / ✗).
+  Klik op een tegel (of gebruik ← / →) om naar dat tabblad te gaan.
+- **Chart per tabblad** (TradingView Lightweight Charts) met live candles en volume van OKX (elke 10 s
+  ververst), de Kronos-candles (mediaan), de mediane koerslijn en de 25–75% en 10–90% banden.
+- Daaronder kaarten met startprijs, doel, bereik, kans hoger, verwachte top/bodem en hoe de live prijs zich
+  tot de voorspelling verhoudt.
+
+![Dashboard](docs/dashboard.png)
+
+De live prijs en candles haalt de browser zelf op. De Kronos-voorspellingen staan in `data/forecasts.js`
+en worden gemaakt door `build_dashboard_data.py`:
+
+```bash
+python build_dashboard_data.py          # alle timeframes, ~5 min op 4 CPU cores
+python -m http.server 8000              # open http://localhost:8000
+```
+
+(`index.html` direct openen vanuit de verkenner werkt ook.)
+
+**Automatisch verversen:** de GitHub Action `.github/workflows/dashboard.yml` rekent elk uur alle
+timeframes opnieuw door en publiceert het dashboard op GitHub Pages. Zet daarvoor eenmalig
+*Settings → Pages → Source* op **GitHub Actions**. Let op: GitHub pauzeert geplande workflows in een
+publiek repo na 60 dagen zonder activiteit in het repo.
+
+| Timeframe | Vooruit | Horizon |
+|---|---|---|
+| 15m | 32 candles | 8 uur |
+| 30m | 32 candles | 16 uur |
+| 1H | 24 candles | 1 dag |
+| 4H | 30 candles | 5 dagen |
+| 1D | 30 candles | ~1 maand |
+| 1W | 12 candles | ~3 maanden |
+
+## Script voor één chart
+
+Wat `btc_futures_forecast.py` doet:
+
+1. Haalt live, afgesloten candles op van de publieke **OKX** API (`BTC-USDT-SWAP`, geen API-key nodig).
+2. Geeft de laatste 128 candles (OHLCV) als context aan **Kronos-base**, het grootste publiek beschikbare
+   Kronos-model (102M parameters).
+   (Kronos-large, 499M, is niet vrijgegeven.)
+3. Laat Kronos een aantal toekomstpaden samplen (standaard 20) en neemt daarvan de mediaan en percentielen.
+4. Tekent een chart met de historie, de mediane voorspelling als candles, een 10–90% en 25–75%
+   onzekerheidsband en de losse paden. Daarnaast schrijft het een CSV en een JSON met de cijfers.
+
+![Voorbeeld forecast](docs/voorbeeld_forecast.png)
+
+## Installatie
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # of de CUDA-versie
+pip install -r requirements.txt
+```
+
+Bij de eerste run worden de modelgewichten (~100 MB) van Hugging Face gedownload.
+
+## Gebruik
+
+```bash
+# 24 uur vooruit op 1H candles (standaard)
+python btc_futures_forecast.py
+
+# 4H candles, 30 bars (5 dagen) vooruit, meer paden
+python btc_futures_forecast.py --bar 4H --pred-len 30 --samples 50
+
+# kleiner/sneller model
+python btc_futures_forecast.py --model small
+
+# Backtest: de laatste 24 candles verbergen, voorspellen en vergelijken met wat er echt gebeurde
+python btc_futures_forecast.py --backtest
+
+# ander contract, bv. coin-margined
+python btc_futures_forecast.py --instrument BTC-USD-SWAP
+```
+
+De resultaten komen in `output/`:
+
+| Bestand | Inhoud |
+|---|---|
+| `*.png` | chart |
+| `*.csv` | per toekomstige candle: mediane OHLCV en de close-percentielen p10/p25/p75/p90 |
+| `*.json` | samenvatting: laatste close, mediane eindprijs, verwachte % verandering, P(hoger), bereik |
+
+### Belangrijkste opties
+
+| Optie | Standaard | Uitleg |
+|---|---|---|
+| `--bar` | `1H` | candle-interval: `5m`, `15m`, `1H`, `4H`, `1Dutc` … |
+| `--pred-len` | `24` | aantal candles om te voorspellen |
+| `--lookback` | `128` | aantal candles context (max. 512 voor small/base, 2048 voor mini). Zie hieronder waarom niet 400 |
+| `--samples` | `20` | aantal gesamplede paden; meer paden geven stabielere percentielen maar kosten meer tijd |
+| `--model` | `base` | `base` (102M), `small` (25M) of `mini` (4M parameters) |
+| `--T`, `--top-p` | `1.0`, `0.9` | sampling-temperatuur en nucleus sampling |
+| `--backtest` | uit | voorspel de laatste `pred-len` candles en vergelijk met de werkelijkheid |
+
+Op een gewone CPU (4 cores) duurt `base` met 30 paden × 24 bars ongeveer 3 minuten; `small` is ongeveer 4× sneller.
+
+![Voorbeeld backtest](docs/voorbeeld_backtest.png)
+
+## Hoe betrouwbaar is het?
+
+Wees voorzichtig. Kronos is een algemeen voorgetraind model dat niet specifiek op BTC futures is
+getraind. Een walk-forward test op 1H BTC-USDT-SWAP (12 dagelijkse vensters, 19–30 nov 2026,
+`small`, 400 candles context, 24 uur vooruit, 10 paden per venster):
+
+| Maatstaf | Kronos-small | Ter vergelijking |
+|---|---|---|
+| Richting na 24 uur goed | 7 van 12 (58%) | munt opgooien: 50% |
+| Gem. absolute fout op de close na 24 uur | 2,98% | "prijs blijft gelijk": 2,57% |
+| Werkelijke closes binnen de 10–90% band | ~42% | zou ~80% moeten zijn |
+| Vensters waarin het model "omhoog" voorspelde | 11 van 12 | |
+
+Conclusies:
+
+- De **onzekerheidsband is veel te smal**: Kronos onderschat de volatiliteit van BTC fors. Grote
+  bewegingen (zoals de daling van ~6% op 20–21 nov) vallen ver buiten de band.
+- De **richting** is nauwelijks beter dan toeval, en het model leek in deze periode een **opwaartse bias**
+  te hebben.
+- Als puntvoorspelling was het in deze test **niet beter dan "de prijs blijft gelijk"**.
+- 12 vensters is een kleine steekproef. Zie dit als een indicatie, niet als een eindoordeel.
+
+### Kronos-base en de lengte van de context
+
+Met **400 candles context** maakte Kronos-base grote, onrealistische sprongen. In november zakte BTC van
+~80k naar ~60k, en base trok de voorspelling dan terug naar het oude, hogere prijsniveau dat nog in de
+context zat:
+
+| Test | 400 candles context | 128 candles context |
+|---|---|---|
+| 1H, walk-forward, eerste 3 vensters | fout na 24 uur 9,7% / 16,5% / 9,8% (small: 3,9% / 9,7% / 1,1%) | |
+| 4H live (5 dagen vooruit) | +19,5%, 100% kans hoger | −4,7%, 10% kans hoger |
+| 4H backtest (26 nov → 1 dec) | voorspeld +26,8%, werkelijk +0,3%: fout 15,5%, 7% binnen de band | voorspeld −3,7%, richting fout, maar fout 1,9%, 60% binnen de band |
+
+Daarom staat de context nu standaard op **128 candles**. Let wel op twee dingen:
+
+- De **richting** slaat volledig om afhankelijk van de contextlengte. Dat zegt veel over hoe (on)betrouwbaar
+  die richting is.
+- Op **1D en 1W** beslaan 128 candles maanden tot jaren, en dan speelt hetzelfde effect alsnog. Wantrouw
+  vooral grote voorspellingen op de lange timeframes.
+
+Doe een `--backtest` op verschillende momenten voordat je ergens op vertrouwt. Wil je het model echt
+op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo (`finetune_csv/`).
+
+**Dit is geen financieel advies.** Handel niet op basis van deze output.
+
+## Structuur
+
+```
+index.html                # live dashboard (15m … 1W), leest data/forecasts.js
+build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
+btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
+walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
+.github/workflows/        # elk uur voorspellingen verversen en naar GitHub Pages publiceren
+model/                    # Kronos modelcode, overgenomen van shiyu-coder/Kronos (MIT, commit 67b630e)
+docs/                     # voorbeeldcharts
+```
+
+Binance en Bybit zijn niet in elk land bereikbaar. Daarom gebruikt dit script OKX. Een andere
+databron is eenvoudig toe te voegen: `fetch_okx_candles()` hoeft alleen een DataFrame terug te geven met
+de kolommen `timestamps, open, high, low, close, volume, amount`.
+
+## Credits
+
+- Kronos: Shi et al., *Kronos: A Foundation Model for the Language of Financial Markets*
+  ([arXiv:2508.02739](https://arxiv.org/abs/2508.02739)). De code in `model/` valt onder de MIT-licentie
+  (`model/LICENSE-Kronos`).
+- Modelgewichten: [NeoQuasar op Hugging Face](https://huggingface.co/NeoQuasar).
+- Charts: [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/) (Apache 2.0).
