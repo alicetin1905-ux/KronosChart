@@ -143,6 +143,17 @@
   .summary { margin: 0; padding-left: 18px; line-height: 1.65; font-size: 14px; }
   .summary li { margin-bottom: 4px; }
   .summary li:last-child { color: var(--muted); font-size: 12.5px; }
+  .tile.mixed { border-style: dashed; }
+  .tile .cons { font-size: 10.5px; font-family: var(--mono); color: var(--muted); margin-left: 6px; font-weight: 500; }
+  .tile.mixed .cons { color: var(--band); }
+  .cons-dots { font-family: var(--mono); letter-spacing: 1px; }
+  .tr-card { margin-top: 12px; }
+  .ptable span.dim { color: var(--faint); font-weight: 400; }
+  .ptable td.main.bull-t, .ptable td.bull-t { color: var(--bull); }
+  .ptable td.main.bear-t, .ptable td.bear-t { color: var(--bear); }
+  .tr-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+  .tr-empty { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .tr-note { color: var(--faint); font-size: 11.5px; margin-top: 8px; line-height: 1.5; }
   .fut-card { margin-top: 12px; }
   .fut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .fut-item { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; min-width: 0; }
@@ -193,6 +204,7 @@
     .agent-grid > :first-child { grid-column: 1 / -1; }
     .agent-grid2 { grid-template-columns: minmax(0, 1fr); }
     .fut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tr-grid { grid-template-columns: minmax(0, 1fr); }
     .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 640px) {
@@ -364,9 +376,14 @@
       const tip = `${label}: Kronos verwacht ${dir === "bullish" ? "stijging" : "daling"} naar ${fmtP(s.median_close_end)} ` +
         `(${fmtPct(s.change_pct)}) binnen ${horizon}. P(hoger) ${Math.round(s.prob_up * 100)}%. ` +
         `10–90%: ${fmtP0(s.p10_close_end)} – ${fmtP0(s.p90_close_end)}. Gemaakt ${ago(tf.generated_at)}.`;
-      return `<button class="tile ${dir}" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
-                aria-selected="false" title="${tip}">
-        <div class="row"><span class="tf">${label}</span><span class="dir">${dir === "bullish" ? "▲<span class=\"word\"> BULLISH</span>" : "▼<span class=\"word\"> BEARISH</span>"}</span></div>
+      const cons = tf.consistency;
+      const consTxt = cons ? (cons.consistent ? `${cons.agree}/${cons.total}` : `⚠ ${cons.agree}/${cons.total}`) : "";
+      const consTip = cons ? ` Contextlengtes ${cons.members.map(m => m.lookback).join("/")}: ` +
+        cons.members.map(m => m.direction === "bullish" ? "▲" : "▼").join("") +
+        (cons.consistent ? " (eens)." : " (oneens: telt niet mee in het agent-signaal).") : "";
+      return `<button class="tile ${dir}${cons && !cons.consistent ? " mixed" : ""}" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
+                aria-selected="false" title="${tip}${consTip}">
+        <div class="row"><span class="tf">${label}${consTxt ? `<span class="cons">${consTxt}</span>` : ""}</span><span class="dir">${dir === "bullish" ? "▲<span class=\"word\"> BULLISH</span>" : "▼<span class=\"word\"> BEARISH</span>"}</span></div>
         <div class="pct">${fmtPct(s.change_pct)}</div>
         <div class="sub">doel ${fmtP0(s.median_close_end)} · ${horizon}</div>
         <div class="sub">P(hoger) ${Math.round(s.prob_up * 100)}%</div>
@@ -429,6 +446,8 @@
         </div>
         <div class="card fut-card"><h3><span>Futures-context · positionering op OKX</span><span id="ag-fut-label"></span></h3>
           <div class="fut-grid" id="ag-fut"></div></div>
+        <div class="card tr-card"><h3><span>Track record · worden de voorspellingen waargemaakt?</span></h3>
+          <div id="ag-track"></div></div>
         <p class="note"><b>Hoe rekent de agent?</b> <b>Gekalibreerd</b> (vet) = Kronos' mediane koerspad als richting, plus
         4.000 paden opgebouwd uit willekeurig getrokken echte BTC-candles van die timeframe (de afgelopen ~1000 candles), dus met
         echte volatiliteit en uitschieters binnen de candle. <b>Kronos ruw</b> = de eigen gesamplede Kronos-paden; die onderschatten
@@ -480,7 +499,10 @@
       ["Start voorspelling", fmtP(s.last_close), fmtT(tf.context_end)],
       ["Mediaan doel", `<span class="${dirCls}">${fmtP(s.median_close_end)}</span>`, `${fmtPct(s.change_pct)} · ${fmtT(s.horizon_end)}`],
       ["10–90% bereik einde", `${fmtP0(s.p10_close_end)} – ${fmtP0(s.p90_close_end)}`, `breedte ${fmtPct((s.p90_close_end - s.p10_close_end) / s.last_close * 100, 1).replace("+", "")}`],
-      ["Kans hoger", `<span class="${dirCls}">${Math.round(s.prob_up * 100)}%</span>`, `${tf.samples} gesamplede paden`],
+      ["Kans hoger", `<span class="${dirCls}">${Math.round(s.prob_up * 100)}%</span>`,
+        tf.consistency ? `context ${tf.consistency.members.map(m => m.lookback).join("/")}: <span class="cons-dots">` +
+          tf.consistency.members.map(m => `<span class="${m.direction === "bullish" ? "bull-t" : "bear-t"}">${m.direction === "bullish" ? "▲" : "▼"}</span>`).join("") +
+          `</span> ${tf.consistency.consistent ? "eens" : '<span class="bear-t">oneens</span>'}` : `${tf.samples} gesamplede paden`],
       ["Verwachte top / bodem", `${fmtP0(s.max_high_median)} / ${fmtP0(s.min_low_median)}`, "mediaan van paden"],
       ["Live vs. voorspelling", dev == null ? "—" : `<span class="${dev >= 0 ? "bull-t" : "bear-t"}">${fmtPct(dev)}</span>`,
         `${done}/${tf.pred_len} candles verstreken`],
@@ -631,17 +653,71 @@
 
     document.getElementById("ag-summary").innerHTML = a.summary.map(l => `<li>${l}</li>`).join("");
     fillFutures();
+    const consCell = label => {
+      const c = DATA.timeframes[label] && DATA.timeframes[label].consistency;
+      if (!c) return '<td class="dim">—</td>';
+      return `<td class="${c.consistent ? "" : "bear-t"}" title="${c.members.map(m => m.lookback + ": " + fmtPct(m.change_pct)).join(" · ")}">${c.consistent ? "✓" : "⚠"} ${c.agree}/${c.total}</td>`;
+    };
     const rows = a.tf_rows.map(r => `<tr><td>${r.tf}</td>
         <td class="${r.direction === "bullish" ? "bull-t" : "bear-t"}">${r.direction === "bullish" ? "▲ bull" : "▼ bear"}</td>
-        <td>${fmtPct(r.change_pct)}</td><td>${p100(r.prob_up)}</td><td class="dim">${Math.round(r.weight * 100)}%</td></tr>`).join("");
+        <td>${fmtPct(r.change_pct)}</td><td>${p100(r.prob_up)}</td>${consCell(r.tf)}
+        <td class="dim">${r.consistent === false ? "0%" : Math.round(r.weight * 100) + "%"}</td></tr>`).join("");
     const htfRows = Object.keys(a.htf || {}).map(k => {
       const s = DATA.timeframes[k].stats;
       return `<tr><td>${k}</td><td class="${s.direction === "bullish" ? "bull-t" : "bear-t"}">${s.direction === "bullish" ? "▲ bull" : "▼ bear"}</td>
-        <td>${fmtPct(s.change_pct)}</td><td>${p100(s.prob_up)}</td><td class="dim">trend</td></tr>`;
+        <td>${fmtPct(s.change_pct)}</td><td>${p100(s.prob_up)}</td>${consCell(k)}<td class="dim">trend</td></tr>`;
     }).join("");
     document.getElementById("ag-tfs").innerHTML = `<table class="ptable">
-      <thead><tr><th>TF</th><th>richting</th><th>verwacht</th><th>P(hoger)</th><th>gewicht</th></tr></thead>
+      <thead><tr><th>TF</th><th>richting</th><th>verwacht</th><th>P(hoger)</th><th>eens</th><th>gewicht</th></tr></thead>
       <tbody>${rows}${htfRows}</tbody></table>`;
+    fillTrack();
+  }
+
+  function fillTrack() {
+    const t = DATA.track, box = document.getElementById("ag-track");
+    if (!box) return;
+    if (!t) { box.innerHTML = '<div class="tr-empty">Nog geen track record beschikbaar.</div>'; return; }
+    const pc = (v, n) => v == null || n < t.min_n ? `<span class="dim">${v == null ? "—" : Math.round(v * 100) + "%"}</span>` : `${Math.round(v * 100)}%`;
+    const firstDue = { "15m": "8 uur", "30m": "16 uur", "1H": "1 dag", "4H": "5 dagen", "1D": "1 maand", "1W": "3 maanden" };
+    const tfRows = Object.entries(t.tfs).map(([k, d]) => {
+      const better = d.mae_pct != null && d.naive_mae_pct != null ? d.mae_pct < d.naive_mae_pct : null;
+      return `<tr><td>${k}</td><td>${d.n}</td><td class="main">${pc(d.hit_rate, d.n)}</td><td>${pc(d.hit_rate_consistent, d.n_consistent)}</td>
+        <td class="${better == null ? "" : better ? "bull-t" : "bear-t"}">${d.mae_pct == null ? "—" : d.mae_pct.toFixed(2).replace(".", ",") + "%"}</td>
+        <td class="dim">${d.naive_mae_pct == null ? "—" : d.naive_mae_pct.toFixed(2).replace(".", ",") + "%"}</td>
+        <td class="dim" title="eerste uitslag na ${firstDue[k] || ""}">${d.pending}</td></tr>`;
+    }).join("");
+    const ag = t.agent || { n: 0 };
+    const rangeRows = Object.entries(t.range || {}).map(([k, r]) => {
+      if (!r.n) return `<tr><td>${r.name}</td><td>0</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td></tr>`;
+      const f = v => v == null ? "—" : v.toFixed(3).replace(".", ",");
+      const win = r.brier_cal != null && r.brier_base != null && r.brier_cal < r.brier_base;
+      return `<tr><td>${r.name}</td><td>${r.n}</td><td class="main ${r.n >= t.min_n ? (win ? "bull-t" : "bear-t") : ""}">${f(r.brier_cal)}</td>
+        <td>${f(r.brier_raw)}</td><td class="dim">${f(r.brier_base)}</td></tr>`;
+    }).join("");
+    const since = t.since ? new Date(t.since * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) : "—";
+    box.innerHTML = `
+      <div class="tr-grid">
+        <div>
+          <table class="ptable">
+            <thead><tr><th>TF</th><th>n</th><th>richting goed</th><th>alleen consistent</th><th>fout</th><th>naïef</th><th>open</th></tr></thead>
+            <tbody>${tfRows || '<tr><td colspan="7" class="dim">nog geen voorspellingen gelogd</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div>
+          <table class="ptable">
+            <thead><tr><th>Agent-signaal (24u)</th><th>n</th><th>goed</th><th>neutraal</th></tr></thead>
+            <tbody><tr><td>LONG/SHORT</td><td>${ag.n}</td><td class="main">${pc(ag.hit_rate, ag.n)}</td><td class="dim">${ag.neutral || 0}</td></tr></tbody>
+          </table>
+          <table class="ptable" style="margin-top:14px">
+            <thead><tr><th>±5% Brier (lager = beter)</th><th>n</th><th>gekal.</th><th>ruw</th><th>hist.</th></tr></thead>
+            <tbody>${rangeRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="tr-note">Sinds ${since} · ${t.scored} nagekeken, ${t.pending} wachten op afloop van hun horizon.
+        Percentages zijn grijs zolang n &lt; ${t.min_n}. "Alleen consistent" = voorspellingen waarbij de contextlengtes het eens
+        waren (test of het filter helpt). "Fout" groen = beter dan "prijs blijft gelijk". Brier groen = gekalibreerde ±5%-kansen
+        beter dan de historische basiskans. Ter vergelijking: munt opgooien = 50% richting goed.</div>`;
   }
 
   let liveFut = null;  // live funding / OI uit de browser

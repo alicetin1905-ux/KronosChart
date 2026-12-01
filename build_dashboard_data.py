@@ -32,6 +32,7 @@ from btc_futures_forecast import (  # noqa: E402
 )
 from kronos_agent import analyze, range_block  # noqa: E402
 import futures_context  # noqa: E402
+import track_record  # noqa: E402
 
 HIST_FOR_RANGE = 1000  # candles voor de gekalibreerde ±5% kansen en de historische basiskans
 
@@ -51,7 +52,7 @@ def r(x, nd=1):
     return None if x is None or (isinstance(x, float) and np.isnan(x)) else round(float(x), nd)
 
 
-def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
+def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p, ensemble=(), ens_samples=10):
     bar, pred_len, show = TIMEFRAMES[label]
     df = fetch_okx_candles(inst, bar, max(lookback, show, HIST_FOR_RANGE))
     hist = df.tail(lookback).reset_index(drop=True)
@@ -64,8 +65,35 @@ def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
     last_close = float(hist["close"].iloc[-1])
     fc, stats = summarize(paths, y_ts, last_close)
 
-    # onafhankelijk van de interne tijdseenheid van pandas (ns/us/s)
     rng_block = range_block(paths, df, last_close)
+
+    # consistentiecheck: dezelfde voorspelling met andere contextlengtes
+    def member(lb, p):
+        end = p[:, -1, 3]
+        med = float(np.median(end))
+        return {"lookback": lb, "change_pct": r((med / last_close - 1) * 100, 2),
+                "prob_up": r(float((end > last_close).mean()), 3),
+                "direction": "bullish" if med > last_close else "bearish"}
+    members = [member(len(hist), paths)]
+    for lb in ensemble:
+        if lb == len(hist) or len(df) < lb:
+            continue
+        h2 = df.tail(lb).reset_index(drop=True)
+        p2 = sample_paths(predictor, h2[FEATS], h2["timestamps"], y_ts, pred_len, ens_samples, T, top_p, batch)
+        members.append(member(lb, p2))
+    members.sort(key=lambda m: m["lookback"])
+    main_dir = "bullish" if stats["median_close_end"] > last_close else "bearish"
+    agree = sum(m["direction"] == main_dir for m in members)
+    consistency = {
+        "members": members,
+        "agree": agree,
+        "total": len(members),
+        "consistent": len(members) > 1 and agree == len(members),
+        "prob_up_mean": r(float(np.mean([m["prob_up"] for m in members])), 3),
+    }
+    secs = time.time() - t0
+
+    # onafhankelijk van de interne tijdseenheid van pandas (ns/us/s)
 
     to_unix = lambda s: [int(pd.Timestamp(x).timestamp()) for x in s]  # noqa: E731
     shown = df.tail(show)
@@ -93,6 +121,7 @@ def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
                 fc["close_p10"], fc["close_p25"], fc["close_p75"], fc["close_p90"])
         ],
         "range": rng_block,
+        "consistency": consistency,
         "stats": {
             "last_close": r(last_close),
             "median_close_end": r(stats["median_close_end"]),
@@ -105,7 +134,7 @@ def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
             "direction": "bullish" if stats["median_close_end"] > last_close else "bearish",
             "horizon_end": int(pd.Timestamp(stats["horizon_end"]).timestamp()),
         },
-    }
+    }, df
 
 
 def main():
@@ -116,6 +145,9 @@ def main():
     ap.add_argument("--lookback", type=int, default=128,
                     help="candles context per timeframe; korter = meer gericht op het huidige prijsregime")
     ap.add_argument("--samples", type=int, default=20)
+    ap.add_argument("--ensemble", type=int, nargs="*", default=[64, 256],
+                    help="extra contextlengtes voor de consistentiecheck (leeg = uit)")
+    ap.add_argument("--ensemble-samples", type=int, default=10)
     ap.add_argument("--batch", type=int, default=10)
     ap.add_argument("--T", type=float, default=1.0)
     ap.add_argument("--top-p", type=float, default=0.9)
@@ -135,16 +167,19 @@ def main():
             pass
 
     predictor = load_predictor(args.model, None)
+    frames = {}
     for label in args.timeframes:
         torch.manual_seed(args.seed)
         print(f"\n== {label} ==", flush=True)
-        tf = build_tf(predictor, label, args.instrument, args.lookback, args.samples, args.batch, args.T, args.top_p)
+        tf, frames[label] = build_tf(predictor, label, args.instrument, args.lookback, args.samples, args.batch,
+                                     args.T, args.top_p, args.ensemble, args.ensemble_samples)
         tf["generated_at"] = int(datetime.now(timezone.utc).timestamp())
         data["timeframes"][label] = tf
         s = tf["stats"]
         c = tf["range"]["cal"]
         print(f"{label}: {s['direction']} {s['change_pct']:+.2f}%  P(hoger)={s['prob_up']:.0%}  "
-              f"±5%: +{c['p_up']:.0%} / −{c['p_dn']:.0%}  ({tf['inference_seconds']}s)", flush=True)
+              f"±5%: +{c['p_up']:.0%} / −{c['p_dn']:.0%}  consistent {tf['consistency']['agree']}/"
+              f"{tf['consistency']['total']}  ({tf['inference_seconds']}s)", flush=True)
 
     data.update({
         "instrument": args.instrument,
@@ -158,6 +193,7 @@ def main():
     print("\nAgent: " + data["agent"]["signal"])
     for line in data["agent"]["summary"]:
         print("  • " + line)
+    data["track"] = track_record.update(data, frames, out / "track_log.json")
     payload = json.dumps(data, separators=(",", ":"))
     json_path.write_text(payload)
     (out / "forecasts.js").write_text("window.KRONOS_DATA = " + payload + ";\n")

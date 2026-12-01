@@ -140,17 +140,25 @@ def nlf(x):
 def analyze(data: dict) -> dict:
     tfs = data["timeframes"]
     # 1) richting: gewogen score uit P(hoger) van de intraday-timeframes
-    score, wsum, votes, rows = 0.0, 0.0, {"bullish": 0, "bearish": 0}, []
+    # Consistentiefilter: een timeframe telt alleen mee als Kronos met alle contextlengtes
+    # (bv. 64/128/256 candles) dezelfde richting geeft; anders draagt hij 0 bij (neutraal).
+    score, wsum, votes, rows = 0.0, 0.0, {"bullish": 0, "bearish": 0, "verdeeld": 0}, []
     for label, w in BIAS_WEIGHTS.items():
         tf = tfs.get(label)
         if not tf:
             continue
-        s = tf["stats"]
-        score += w * (2 * s["prob_up"] - 1)
+        s, cons = tf["stats"], tf.get("consistency")
+        consistent = cons["consistent"] if cons else True
+        p_up = cons["prob_up_mean"] if cons else s["prob_up"]
+        if consistent:
+            score += w * (2 * p_up - 1)
+            votes[s["direction"]] += 1
+        else:
+            votes["verdeeld"] += 1
         wsum += w
-        votes[s["direction"]] += 1
         rows.append({"tf": label, "direction": s["direction"], "change_pct": s["change_pct"],
-                     "prob_up": s["prob_up"], "weight": w})
+                     "prob_up": s["prob_up"], "weight": w, "consistent": consistent,
+                     "agree": f"{cons['agree']}/{cons['total']}" if cons else None})
     score = score / wsum if wsum else 0.0
     if score >= 0.25:
         signal = "LONG-BIAS"
@@ -181,14 +189,16 @@ def analyze(data: dict) -> dict:
 
     # 3) samenvatting in gewone taal
     lines = []
-    n_int = votes["bullish"] + votes["bearish"]
+    n_int = votes["bullish"] + votes["bearish"] + votes["verdeeld"]
     dom = "bullish" if votes["bullish"] > votes["bearish"] else "bearish"
+    split = (f" {votes['verdeeld']} verdeeld (contextlengtes oneens, telt als neutraal)."
+             if votes["verdeeld"] else "")
     if signal == "NEUTRAAL":
         lines.append(f"Geen duidelijke richting: {votes['bullish']} van {n_int} intraday-timeframes bullish, "
-                     f"{votes['bearish']} bearish (score {nlf(score)}).")
+                     f"{votes['bearish']} bearish (score {nlf(score)})." + split)
     else:
         lines.append(f"{signal.replace('-', ' ').capitalize()}: {votes[dom]} van {n_int} intraday-timeframes "
-                     f"{dom} (gewogen score {nlf(score)}).")
+                     f"consistent {dom} (gewogen score {nlf(score)})." + split)
     if htf:
         htf_txt = ", ".join(f"{k} {v}" for k, v in htf.items())
         conflict = (signal == "LONG-BIAS" and "bearish" in htf.values()) or \
