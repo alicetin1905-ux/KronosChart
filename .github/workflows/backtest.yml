@@ -1,0 +1,76 @@
+name: Agent-backtest
+
+# Draait de volledige agent-pijplijn op historische momenten, verdeeld over 18 parallelle jobs,
+# en voegt de resultaten samen in één rapport (artefact "agent-backtest").
+# Alleen handmatig te starten: Actions → Agent-backtest → Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Periode terug in de tijd (dagen)"
+        default: "360"
+      every:
+        description: "Uren tussen twee momenten (veelvoud van 4)"
+        default: "48"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-backtest
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Afhankelijkheden installeren
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Modelgewichten cachen
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kronos-base-v1
+      - name: Backtest-shard
+        run: >
+          python backtest_agent.py run --days ${{ inputs.days }} --every ${{ inputs.every }}
+          --shard ${{ matrix.shard }} --shards 18 --out bt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bt-${{ matrix.shard }}
+          path: bt/
+          retention-days: 14
+
+  report:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pandas
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bt-*
+          path: bt
+          merge-multiple: true
+      - name: Rapport
+        run: python backtest_agent.py report bt | tee bt/report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-backtest
+          path: bt/
+          retention-days: 30
