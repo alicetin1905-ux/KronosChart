@@ -52,9 +52,12 @@ def r(x, nd=1):
     return None if x is None or (isinstance(x, float) and np.isnan(x)) else round(float(x), nd)
 
 
-def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p, ensemble=(), ens_samples=10):
+def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p, ensemble=(), ens_samples=10, df=None):
+    """df: optioneel vooraf opgehaalde candles (bv. afgekapt op een historisch moment voor een backtest)."""
     bar, pred_len, show = TIMEFRAMES[label]
-    df = fetch_okx_candles(inst, bar, max(lookback, show, HIST_FOR_RANGE))
+    if df is None:
+        df = fetch_okx_candles(inst, bar, max(lookback, show, HIST_FOR_RANGE))
+    df = df.tail(max(lookback, show, HIST_FOR_RANGE, *ensemble)).reset_index(drop=True)
     hist = df.tail(lookback).reset_index(drop=True)
     step = bar_to_timedelta(bar)
     y_ts = pd.Series(pd.date_range(hist["timestamps"].iloc[-1] + step, periods=pred_len, freq=step))

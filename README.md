@@ -268,6 +268,7 @@ futures_context.py        # funding, open interest, long/short, taker-volume (OK
 track_record.py           # logt elke voorspelling en kijkt die na afloop na (data/track_log.json)
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
+backtest_agent.py         # backtest van de volledige agent op historische momenten (ook als GitHub Action)
 .github/workflows/        # elk uur voorspellingen verversen en data/ naar main committen
 model/                    # Kronos modelcode, overgenomen van shiyu-coder/Kronos (MIT, commit 67b630e)
 docs/                     # voorbeeldcharts
