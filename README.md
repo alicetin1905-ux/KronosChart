@@ -25,16 +25,16 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle timeframes tot één indicator
 (`kronos_agent.py`, draait elk uur mee). In de titelbalk staat de agent-tegel apart, met een draad naar
 elke TF-tegel. Bij elke live prijstick loopt er een datapuls van elke TF naar de agent: groen/rood = richting
-van die TF, grootte = gewicht in het signaal, oranje = contextlengtes oneens (telt niet mee), gestippeld =
-1D/1W als context, grijs = verlopen voorspelling. Hover over een tegel om zijn draad te markeren.
+van die TF, grootte = gewicht in het signaal, oranje = contextlengtes oneens (telt niet mee), grijs =
+verlopen voorspelling. Hover over een tegel om zijn draad te markeren.
 
 - **Grafiek met de voorspelling van de agent** (schakelaar 5 dagen · 4H (standaard) / 24 uur · 1H): live candles met de
   voorspellingskegel van de agent, dus de gekalibreerde paden als 25–75%- en 10–90%-banden plus de mediaan, en
   de +5%-, −5%- en referentieniveaus als lijnen. Zo zie je in één oogopslag hoe ver de kegel van de grenzen af
   blijft en waar de live prijs zich bevindt.
-- **Signaal intraday:** LONG-BIAS, SHORT-BIAS of NEUTRAAL. Dit is een gewogen score uit de kans op stijging van
-  15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen als trendcontext, en de agent waarschuwt als
-  die tegen de intraday-bias ingaan.
+- **Signaal:** LONG-BIAS, SHORT-BIAS of NEUTRAAL. Dit is een gewogen score uit de kans op stijging van
+  15m (10%), 30m (15%), 1H (20%), 4H (25%), 1D (15%) en 1W (15%). 1D en 1W tellen sinds dec 2026 mee als
+  langetermijnindicator, hoewel de walk-forward tests daar geen voorspelkracht lieten zien.
 - **±5% range binnen 24 uur en binnen 5 dagen:** de kans dat BTC +5% raakt, −5% raakt, welke van de twee
   eerst, en de kans dat de prijs binnen de range blijft. Met een meter die de range, Kronos' verwachting en de
   live prijs laat zien.
@@ -279,11 +279,12 @@ onafhankelijke vensters): richting 50% goed (altijd long: 57%), fout 25,8% tegen
 26% binnen de 10–90% band. Kronos voorspelde gemiddeld −15%, het werd gemiddeld +10%. Ook hier is de voorspelling
 vooral een terugkeer naar het gemiddelde (rangcorrelatie −0,90).
 
-Het dashboard toont 1D en 1W daarom als **context-tegels**: hoe ver de prijs van zijn gemiddelde afstaat, Kronos' getal
+Ze tellen wel mee in het agent-signaal (elk 15%, als langetermijnindicator). Het dashboard toont 1D en 1W als **context-tegels**: hoe ver de prijs van zijn gemiddelde afstaat, Kronos' getal
 met de vermelding "geen voorspelkracht", en wat er historisch gemiddeld gebeurde.
 
 ### Agent-backtest: 181 momenten, dec 2025 – nov 2026
 
+Deze test gebruikte de toenmalige weging (alleen 15m–4H; 1D en 1W tellen pas sinds dec 2026 mee).
 `backtest_agent.py` (via de GitHub Action *Agent-backtest*) draaide de volledige dashboard-pijplijn om de 48 uur
 op historische momenten, zonder in de toekomst te kijken. Dat omvat Kronos-base, de consistentiecheck met
 64/128/256 candles, de gekalibreerde ±5%-kansen en het agent-signaal. De horizonten overlappen deels, dus de

@@ -474,9 +474,13 @@
           `(richting ${T.hit}% goed vs. altijd-long ${T.up}%, fout ${nlp(T.err)}% vs. ${nlp(T.naive)}% voor "prijs blijft gelijk"). ` +
           `De prijs staat ${fmtPct(dev, 1)} t.o.v. het gemiddelde van de laatste ${tf.lookback} candles (${fmtP0(m)}). ` +
           `Kronos zegt ${fmtPct(s.change_pct)} binnen ${horizon}; historisch was het gemiddeld ${fmtPct(T.mean, 1)}.`;
-        return `<button class="tile neutral ctx" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
-                  aria-selected="false" title="${tipH}">
-          <div class="row"><span class="tf">${label}</span><span class="dir">◇<span class="word"> CONTEXT</span></span></div>
+        const row = DATA.agent && (DATA.agent.tf_rows || []).find(r => r.tf === label);
+        const wTxt = row ? `LT ${row.consistent === false ? 0 : Math.round(row.weight * 100)}%` : "CONTEXT";
+        const wTip = row ? ` Telt mee in het agent-signaal als langetermijnindicator (gewicht ${Math.round(row.weight * 100)}%` +
+          (row.consistent === false ? ", nu 0% omdat de contextlengtes het oneens zijn)." : ").") : "";
+        return `<button class="tile neutral ctx${cons && !cons.consistent ? " mixed" : ""}" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
+                  aria-selected="false" title="${tipH}${wTip}${consTip}">
+          <div class="row"><span class="tf">${label}${consTxt ? `<span class="cons">${consTxt}</span>` : ""}</span><span class="dir">◇<span class="word"> ${wTxt}</span></span></div>
           <div class="pct">${fmtPct(dev, 1)}<small> vs ${tf.lookback}${unit}-gem.</small></div>
           <div class="sub">Kronos ${fmtPct(s.change_pct, 0)} <span class="noedge">geen edge</span></div>
           <div class="sub">hist. ${T.h}: gem. ${fmtPct(T.mean, 1)}</div>
@@ -736,7 +740,8 @@
         "Eerst" = welk niveau als eerste geraakt wordt. <b>Futures-context</b> vergelijkt funding, open interest,
         long/short-verhouding en taker-volume met de afgelopen 30 dagen. Dit zijn vuistregels ter informatie; in onze
         test hadden ze geen aantoonbare voorspelkracht en ze veranderen de Kronos-kansen niet. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
-        15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen alleen als trendcontext. <b>Geen financieel advies.</b></p>
+        15m (10%), 30m (15%), 1H (20%), 4H (25%), 1D (15%) en 1W (15%). Een timeframe waarvan de contextlengtes het oneens zijn
+        telt als 0. Let op: 1D en 1W hadden in de tests geen voorspelkracht. <b>Geen financieel advies.</b></p>
       </section>` + DATA.order.map(label => `
       <section class="panel" id="panel-${label}" role="tabpanel" aria-labelledby="tab-${label}">
         <div class="panel-head">
@@ -1021,12 +1026,13 @@
     const htf = Object.entries(a.htf || {}).map(([k, v]) =>
       `${k} <span class="${v === "bullish" ? "bull-t" : "bear-t"}">${v === "bullish" ? "▲" : "▼"}</span>`).join(" · ");
     document.getElementById("ag-signal").innerHTML = `
-      <h3>Signaal intraday</h3>
+      <h3>Signaal · 15m t/m 1W</h3>
       <div class="sig ${col}">${sig.text}</div>
       <div class="meter" role="img" aria-label="score ${a.score}"><i style="left:${pos}%"></i></div>
       <div class="meter-lbl"><span>short</span><span>neutraal</span><span>long</span></div>
       <div class="sig-sub">score ${a.score >= 0 ? "+" : "−"}${Math.abs(a.score).toFixed(2).replace(".", ",")}
-        · ${a.votes.bullish} bullish / ${a.votes.bearish} bearish<br>trend hogere TF: ${htf || "—"}</div>`;
+        · ${a.votes.bullish} bullish / ${a.votes.bearish} bearish${a.votes.verdeeld ? ` / ${a.votes.verdeeld} verdeeld` : ""}` +
+        (htf ? `<br>trend hogere TF: ${htf}` : "") + `</div>`;
 
     (a.horizons || []).forEach((h, i) => {
       const el = document.getElementById("ag-h" + i);
