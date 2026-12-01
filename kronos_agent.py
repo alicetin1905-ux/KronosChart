@@ -13,7 +13,7 @@ Per timeframe worden drie schattingen gemaakt van de kans dat BTC binnen de hori
   base  Historische basiskans: hoe vaak BTC in de afgelopen periode binnen dezelfde horizon
         ±5% raakte, zonder enig model. Het ijkpunt.
 
-Daarnaast combineert de agent de richting van de intraday-timeframes tot een LONG/SHORT/NEUTRAAL-bias.
+Daarnaast combineert de agent de richting van alle timeframes (15m t/m 1W) tot een LONG/SHORT/NEUTRAAL-bias.
 
   python kronos_agent.py                 # rapport op basis van data/forecasts.json
 """
@@ -30,9 +30,10 @@ ROOT = Path(__file__).resolve().parent
 RANGE_PCT = 5.0
 N_SIM = 4000
 
-# Intraday-timeframes en hun gewicht in de bias. 1D/1W gelden als trendcontext.
-BIAS_WEIGHTS = {"15m": 0.15, "30m": 0.20, "1H": 0.30, "4H": 0.35}
-HTF = ["1D", "1W"]
+# Timeframes en hun gewicht in de bias (som 1,0). 1D en 1W tellen sinds dec 2026 mee, op verzoek,
+# hoewel de walk-forward tests daar geen voorspelkracht lieten zien (zie README).
+BIAS_WEIGHTS = {"15m": 0.10, "30m": 0.15, "1H": 0.20, "4H": 0.25, "1D": 0.15, "1W": 0.15}
+HTF: list[str] = []  # timeframes die alleen als trendcontext getoond worden (nu geen)
 # Welke timeframe-horizon de agent gebruikt voor de ±5% vraag
 HORIZONS = [("24 uur", "1H"), ("5 dagen", "4H")]
 
@@ -143,7 +144,7 @@ def nlf(x):
 
 def analyze(data: dict) -> dict:
     tfs = data["timeframes"]
-    # 1) richting: gewogen score uit P(hoger) van de intraday-timeframes
+    # 1) richting: gewogen score uit P(hoger) van alle timeframes in BIAS_WEIGHTS
     # Consistentiefilter: een timeframe telt alleen mee als Kronos met alle contextlengtes
     # (bv. 64/128/256 candles) dezelfde richting geeft; anders draagt hij 0 bij (neutraal).
     score, wsum, votes, rows = 0.0, 0.0, {"bullish": 0, "bearish": 0, "verdeeld": 0}, []
@@ -198,10 +199,10 @@ def analyze(data: dict) -> dict:
     split = (f" {votes['verdeeld']} verdeeld (contextlengtes oneens, telt als neutraal)."
              if votes["verdeeld"] else "")
     if signal == "NEUTRAAL":
-        lines.append(f"Geen duidelijke richting: {votes['bullish']} van {n_int} intraday-timeframes bullish, "
+        lines.append(f"Geen duidelijke richting: {votes['bullish']} van {n_int} timeframes bullish, "
                      f"{votes['bearish']} bearish (score {nlf(score)})." + split)
     else:
-        lines.append(f"{signal.replace('-', ' ').capitalize()}: {votes[dom]} van {n_int} intraday-timeframes "
+        lines.append(f"{signal.replace('-', ' ').capitalize()}: {votes[dom]} van {n_int} timeframes "
                      f"consistent {dom} (gewogen score {nlf(score)})." + split)
     if htf:
         htf_txt = ", ".join(f"{k} {v}" for k, v in htf.items())
