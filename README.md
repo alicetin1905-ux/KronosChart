@@ -68,12 +68,24 @@ Op een gewone CPU duurt `small` met 20 paden × 24 bars ongeveer 30–60 seconde
 ## Hoe betrouwbaar is het?
 
 Wees voorzichtig. Kronos is een algemeen voorgetraind model dat niet specifiek op BTC futures is
-getraind. In onze tests op 1H BTC-USDT-SWAP:
+getraind. Een walk-forward test op 1H BTC-USDT-SWAP (12 dagelijkse vensters, 19–30 nov 2026,
+`small`, 400 candles context, 24 uur vooruit, 10 paden per venster):
 
-- De **onzekerheidsband is te smal**: Kronos onderschat de volatiliteit. Een band die 80% van de
-  uitkomsten zou moeten bevatten, bevat er in de praktijk duidelijk minder.
-- De **richting** op 24 uur is per venster ongeveer een munt opgooien; één goede backtest zegt weinig.
-- De voorspelling is **sterk afhankelijk van de recente trend** in de context.
+| Maatstaf | Kronos-small | Ter vergelijking |
+|---|---|---|
+| Richting na 24 uur goed | 7 van 12 (58%) | munt opgooien: 50% |
+| Gem. absolute fout op de close na 24 uur | 2,98% | "prijs blijft gelijk": 2,57% |
+| Werkelijke closes binnen de 10–90% band | ~42% | zou ~80% moeten zijn |
+| Vensters waarin het model "omhoog" voorspelde | 11 van 12 | |
+
+Conclusies:
+
+- De **onzekerheidsband is veel te smal**: Kronos onderschat de volatiliteit van BTC fors. Grote
+  bewegingen (zoals de daling van ~6% op 20–21 nov) vallen ver buiten de band.
+- De **richting** is nauwelijks beter dan toeval, en het model leek in deze periode een **opwaartse bias**
+  te hebben.
+- Als puntvoorspelling was het in deze test **niet beter dan "de prijs blijft gelijk"**.
+- 12 vensters is een kleine steekproef. Zie dit als een indicatie, niet als een eindoordeel.
 
 Doe een `--backtest` op verschillende momenten voordat je ergens op vertrouwt. Wil je het model echt
 op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo (`finetune_csv/`).
