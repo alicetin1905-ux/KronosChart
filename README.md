@@ -101,6 +101,29 @@ en commit `data/` naar `main`, waarna Pages de site automatisch bijwerkt. Handma
 *Actions → Dashboard bijwerken → Run workflow*. Let op: GitHub pauzeert geplande workflows in een publiek
 repo na 60 dagen zonder activiteit; de commits van de workflow zelf tellen daar niet altijd voor mee.
 
+**Het uurschema van GitHub vuurt niet?** Dat is bij dit repo zo gebleken: het schema stond op `main` en de
+workflow is opnieuw aangezet, maar er startte geen enkele geplande run. Laat dan een externe, gratis "wekker"
+de workflow elk uur starten:
+
+1. **Token aanmaken op GitHub:** *Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token*.
+   - *Repository access*: alleen `kronoschart`.
+   - *Permissions → Repository permissions → Actions*: **Read and write**. Verder niets aanvinken.
+   - Kies een vervaldatum (bv. 1 jaar) en kopieer het token. Dit token kan alleen workflows starten.
+2. **Wekker op [cron-job.org](https://cron-job.org)** (gratis account) → *Create cronjob*:
+   - **URL:** `https://api.github.com/repos/alicetin1905-ux/kronoschart/actions/workflows/dashboard.yml/dispatches`
+   - **Schema:** elk uur, op minuut 17.
+   - **Advanced → Request method:** `POST`.
+   - **Headers:**
+     - `Accept: application/vnd.github+json`
+     - `Authorization: Bearer <jouw token>`
+     - `X-GitHub-Api-Version: 2022-11-28`
+   - **Request body:** `{"ref":"main"}`
+3. **Testen:** klik *Test run*. Een antwoord **204** betekent dat het gelukt is. Daarna zie je bij
+   *Actions → Dashboard bijwerken* een run met als trigger `workflow_dispatch`.
+
+Start het GitHub-schema later toch nog, dan is dat geen probleem: dankzij `concurrency` lopen twee runs nooit tegelijk.
+
 | Timeframe | Vooruit | Horizon |
 |---|---|---|
 | 15m | 32 candles | 8 uur |
@@ -251,6 +274,30 @@ Conclusies:
 - Als puntvoorspelling is 1D **twee keer slechter dan "de prijs blijft gelijk"**, en de band is waardeloos.
   Lees de 1D-tegel hooguit als "prijs staat ver onder/boven zijn gemiddelde", niet als doel.
 
+**1W** (74 vensters, jun 2022 – aug 2026, 12 weken vooruit, nieuw venster elke 3 weken; effectief maar ~18
+onafhankelijke vensters): richting 50% goed (altijd long: 57%), fout 25,8% tegen 19,2% voor "prijs blijft gelijk",
+26% binnen de 10–90% band. Kronos voorspelde gemiddeld −15%, het werd gemiddeld +10%. Ook hier is de voorspelling
+vooral een terugkeer naar het gemiddelde (rangcorrelatie −0,90).
+
+Het dashboard toont 1D en 1W daarom als **context-tegels**: hoe ver de prijs van zijn gemiddelde afstaat, Kronos' getal
+met de vermelding "geen voorspelkracht", en wat er historisch gemiddeld gebeurde.
+
+### Futures-signalen getest
+
+`futures_backtest.py` past dezelfde regels als het dashboard toe op alle gratis OKX-historie (funding okt–nov 2026,
+open interest en long/short-accounts jul–nov 2026 op dagbasis, taker sep–nov) en kijkt naar de 24 uur en 5 dagen erna:
+
+| Signaal | Resultaat |
+|---|---|
+| Funding (contrair) | alleen "shorts betalen" kwam voor (24×); daarna daalde BTC juist (−1,3% in 24 uur) |
+| Long/short-accounts (contrair) | verkeerde kant op, niet significant (t = −0,7) |
+| Open interest vs prijs | goede kant op, maar te weinig gevallen (17 en 10) voor zekerheid (t = 1,8 op 24 uur) |
+| Taker koop/verkoop | op dagbasis bijna nooit een signaal |
+| Squeeze-druk | ±5% binnen 5 dagen in 37% van de gevallen vs. 33% zonder: geen aantoonbaar verschil |
+
+Daarom staan de futures-gegevens op het dashboard als **informatie**, niet als signaal. Ze "bevestigen" het
+Kronos-signaal niet meer.
+
 Doe een `--backtest` op verschillende momenten voordat je ergens op vertrouwt. Wil je het model echt
 op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo (`finetune_csv/`).
 
@@ -269,6 +316,7 @@ track_record.py           # logt elke voorspelling en kijkt die na afloop na (da
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
 backtest_agent.py         # backtest van de volledige agent op historische momenten (ook als GitHub Action)
+futures_backtest.py       # test of funding/OI/long-short/taker voorspelkracht hebben
 .github/workflows/        # elk uur voorspellingen verversen en data/ naar main committen
 model/                    # Kronos modelcode, overgenomen van shiyu-coder/Kronos (MIT, commit 67b630e)
 docs/                     # voorbeeldcharts
