@@ -36,8 +36,20 @@ De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle tim
   - **Kronos ruw:** de eigen Kronos-paden.
   - **Historisch:** hoe vaak BTC in de afgelopen ~1000 candles binnen dezelfde horizon ±5% raakte, zonder model.
 
+- **Futures-context** (`futures_context.py`): Kronos ziet alleen prijs en volume. De agent kijkt daarom ook
+  naar de positionering op de BTC-futuresmarkt van OKX, telkens vergeleken met de afgelopen 30 dagen:
+  - **funding rate:** extreem positief = de long-kant is druk bezet, risico op een long squeeze;
+  - **open interest** in combinatie met de prijs: nieuwe longs, nieuwe shorts, short covering of longs die sluiten;
+  - **long/short-verhouding van accounts:** contrair, dus heel veel longs telt als bearish;
+  - **taker koop/verkoop:** agressieve kopers tegenover verkopers in de laatste 4 uur.
+
+  Elk onderdeel geeft +1, 0 of −1, samen een label van bearish tot bullish. Bij veel open posities én extreme
+  positionering verschijnt **squeeze-druk**. Dit is context naast Kronos en verandert de kansen niet; de
+  drempels zijn vuistregels, geen getrainde parameters. De funding rate ververst live in de browser.
+
 ```bash
 python kronos_agent.py      # rapport in de terminal op basis van data/forecasts.json
+python futures_context.py   # alleen de futures-context
 ```
 
 Let op: de gekalibreerde kans neemt Kronos' richting over. Is die richting fout (en dat was in onze tests
@@ -189,6 +201,7 @@ op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo 
 index.html                # live dashboard (15m … 1W), leest data/forecasts.js
 build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
 kronos_agent.py           # agent: combineert alle timeframes, ±5% kansen (gekalibreerd/ruw/historisch)
+futures_context.py        # funding, open interest, long/short, taker-volume (OKX) als context voor de agent
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
 .github/workflows/        # elk uur voorspellingen verversen en data/ naar main committen
