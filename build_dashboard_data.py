@@ -30,6 +30,9 @@ sys.path.insert(0, str(ROOT))
 from btc_futures_forecast import (  # noqa: E402
     bar_to_timedelta, fetch_okx_candles, load_predictor, sample_paths, summarize,
 )
+from kronos_agent import analyze, range_block  # noqa: E402
+
+HIST_FOR_RANGE = 1000  # candles voor de gekalibreerde ±5% kansen en de historische basiskans
 
 # label: (OKX bar, aantal candles vooruit, aantal historische candles in de chart)
 TIMEFRAMES = {
@@ -49,7 +52,7 @@ def r(x, nd=1):
 
 def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
     bar, pred_len, show = TIMEFRAMES[label]
-    df = fetch_okx_candles(inst, bar, max(lookback, show))
+    df = fetch_okx_candles(inst, bar, max(lookback, show, HIST_FOR_RANGE))
     hist = df.tail(lookback).reset_index(drop=True)
     step = bar_to_timedelta(bar)
     y_ts = pd.Series(pd.date_range(hist["timestamps"].iloc[-1] + step, periods=pred_len, freq=step))
@@ -61,6 +64,8 @@ def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
     fc, stats = summarize(paths, y_ts, last_close)
 
     # onafhankelijk van de interne tijdseenheid van pandas (ns/us/s)
+    rng_block = range_block(paths, df, last_close)
+
     to_unix = lambda s: [int(pd.Timestamp(x).timestamp()) for x in s]  # noqa: E731
     shown = df.tail(show)
     ctx = hist["close"]
@@ -86,6 +91,7 @@ def build_tf(predictor, label, inst, lookback, samples, batch, T, top_p):
                 to_unix(fc["timestamps"]), fc["open"], fc["high"], fc["low"], fc["close"],
                 fc["close_p10"], fc["close_p25"], fc["close_p75"], fc["close_p90"])
         ],
+        "range": rng_block,
         "stats": {
             "last_close": r(last_close),
             "median_close_end": r(stats["median_close_end"]),
@@ -135,8 +141,9 @@ def main():
         tf["generated_at"] = int(datetime.now(timezone.utc).timestamp())
         data["timeframes"][label] = tf
         s = tf["stats"]
+        c = tf["range"]["cal"]
         print(f"{label}: {s['direction']} {s['change_pct']:+.2f}%  P(hoger)={s['prob_up']:.0%}  "
-              f"({tf['inference_seconds']}s)", flush=True)
+              f"±5%: +{c['p_up']:.0%} / −{c['p_dn']:.0%}  ({tf['inference_seconds']}s)", flush=True)
 
     data.update({
         "instrument": args.instrument,
@@ -144,6 +151,11 @@ def main():
         "order": [k for k in TIMEFRAMES if k in data["timeframes"]],
         "updated_at": int(datetime.now(timezone.utc).timestamp()),
     })
+    data["agent"] = analyze(data)
+    data["agent"]["generated_at"] = data["updated_at"]
+    print("\nAgent: " + data["agent"]["signal"])
+    for line in data["agent"]["summary"]:
+        print("  • " + line)
     payload = json.dumps(data, separators=(",", ":"))
     json_path.write_text(payload)
     (out / "forecasts.js").write_text("window.KRONOS_DATA = " + payload + ";\n")

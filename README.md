@@ -18,6 +18,33 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 
 ![Dashboard](docs/dashboard.png)
 
+### Kronos-agent: ±5% indicator voor daytraders
+
+De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle timeframes tot één indicator
+(`kronos_agent.py`, draait elk uur mee):
+
+- **Signaal intraday:** LONG-BIAS, SHORT-BIAS of NEUTRAAL. Dit is een gewogen score uit de kans op stijging van
+  15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen als trendcontext, en de agent waarschuwt als
+  die tegen de intraday-bias ingaan.
+- **±5% range binnen 24 uur en binnen 5 dagen:** de kans dat BTC +5% raakt, −5% raakt, welke van de twee
+  eerst, en de kans dat de prijs binnen de range blijft. Met een meter die de range, Kronos' verwachting en de
+  live prijs laat zien.
+- Drie schattingen naast elkaar:
+  - **Gekalibreerd (hoofdgetal):** Kronos' mediane koerspad als richting, plus 4.000 paden opgebouwd uit
+    willekeurig getrokken echte BTC-candles (echte volatiliteit en uitschieters binnen de candle). Dit corrigeert
+    voor het feit dat Kronos de volatiliteit onderschat.
+  - **Kronos ruw:** de eigen Kronos-paden.
+  - **Historisch:** hoe vaak BTC in de afgelopen ~1000 candles binnen dezelfde horizon ±5% raakte, zonder model.
+
+```bash
+python kronos_agent.py      # rapport in de terminal op basis van data/forecasts.json
+```
+
+Let op: de gekalibreerde kans neemt Kronos' richting over. Is die richting fout (en dat was in onze tests
+ongeveer de helft van de keren), dan is de kans dat ook. Vergelijk altijd met de historische kolom.
+
+![Agent](docs/agent.png)
+
 De live prijs en candles haalt de browser zelf op. De Kronos-voorspellingen staan in `data/forecasts.js`
 en worden gemaakt door `build_dashboard_data.py`:
 
@@ -159,6 +186,7 @@ op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo 
 ```
 index.html                # live dashboard (15m … 1W), leest data/forecasts.js
 build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
+kronos_agent.py           # agent: combineert alle timeframes, ±5% kansen (gekalibreerd/ruw/historisch)
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
 .github/workflows/        # elk uur voorspellingen verversen en naar GitHub Pages publiceren

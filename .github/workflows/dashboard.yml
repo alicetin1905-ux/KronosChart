@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["index.html", "build_dashboard_data.py", "btc_futures_forecast.py", "model/**"]
+    paths: ["index.html", "build_dashboard_data.py", "btc_futures_forecast.py", "kronos_agent.py", "model/**", ".github/workflows/dashboard.yml"]
 
 permissions:
   contents: read

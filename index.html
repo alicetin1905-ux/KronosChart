@@ -95,6 +95,54 @@
   .tile .live .no { color: var(--bear); }
   .tile svg.spark { position: absolute; right: 8px; bottom: 6px; width: 70px; height: 26px; opacity: .9; pointer-events: none; }
   .tile.stale { opacity: .6; }
+  .tiles.has-agent { grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)); }
+  .tile.neutral { background: linear-gradient(180deg, rgba(138,147,166,.12), transparent 85%), var(--panel); border-color: #3a4256; }
+  .tile[aria-selected="true"].neutral { box-shadow: inset 0 0 0 2px var(--muted); }
+  .neutral .dir { color: var(--text); background: rgba(138,147,166,.18); }
+  .neutral .pct { color: var(--text); }
+  .tile.agent .tf { font-size: 14px; }
+  .tiles.has-agent .tile:not(.agent) .live .word { display: none; }
+  .tiles.has-agent .tile svg.spark { width: 54px; }
+  .tile.agent .tf em { font-style: normal; color: var(--muted); font-weight: 500; }
+
+  /* ---------- agent ---------- */
+  .agent-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.45fr); gap: 12px; }
+  .agent-grid2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sig { font-size: 30px; font-weight: 700; letter-spacing: .3px; line-height: 1.1; }
+  .sig-sub { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
+  .meter { position: relative; height: 8px; border-radius: 4px; margin: 16px 0 6px;
+           background: linear-gradient(90deg, var(--bear) 0%, #3a4256 50%, var(--bull) 100%); opacity: .9; }
+  .meter i { position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 2px; background: #fff; transform: translateX(-50%); box-shadow: 0 0 0 2px var(--panel); }
+  .meter-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+  .pill { font-size: 11px; font-weight: 700; letter-spacing: .4px; padding: 3px 8px; border-radius: 999px; text-transform: none; }
+  .pill.range { color: var(--text); background: rgba(138,147,166,.18); }
+  .pill.up { color: var(--bull); background: var(--bull-bg); }
+  .pill.down { color: var(--bear); background: var(--bear-bg); }
+  .pill.unclear { color: var(--band); background: rgba(245,166,35,.14); }
+  .gauge { position: relative; height: 64px; margin: 6px 4px 4px; }
+  .gauge .track { position: absolute; left: 0; right: 0; top: 24px; height: 10px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--line); }
+  .gauge .inside { position: absolute; top: 24px; height: 10px; background: rgba(138,147,166,.16); border-left: 2px solid var(--bear); border-right: 2px solid var(--bull); }
+  .gauge .spread { position: absolute; top: 27px; height: 4px; border-radius: 2px; background: var(--band); opacity: .75; }
+  .gauge .mk { position: absolute; top: 18px; width: 3px; height: 22px; border-radius: 2px; transform: translateX(-50%); }
+  .gauge .mk span { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 10.5px; white-space: nowrap; }
+  .gauge .mk.fc { background: var(--fc); } .gauge .mk.fc span { color: var(--fc); }
+  .gauge .mk.live { background: #fff; } .gauge .mk.live span { color: var(--text); bottom: auto; top: 24px; }
+  .gauge .lvl { position: absolute; top: 48px; transform: translateX(-50%); font-family: var(--mono); font-size: 10.5px; white-space: nowrap; }
+  .gauge .lvl.up { color: var(--bull); } .gauge .lvl.dn { color: var(--bear); }
+  .ptable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; margin-top: 8px; }
+  .ptable th { font-family: var(--sans); font-weight: 500; font-size: 11px; color: var(--muted); text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  .ptable td { text-align: right; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .ptable th:first-child, .ptable td:first-child { text-align: left; font-family: var(--sans); color: var(--muted); }
+  .ptable td.main { color: var(--text); font-weight: 600; }
+  .ptable td .bar { display: inline-block; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
+  .ptable tr:last-child td { border-bottom: 0; }
+  .ptable td.dim { color: var(--faint); }
+  .dist { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+  .summary { margin: 0; padding-left: 18px; line-height: 1.65; font-size: 14px; }
+  .summary li { margin-bottom: 4px; }
+  .summary li:last-child { color: var(--muted); font-size: 12.5px; }
 
   /* ---------- tabblad ---------- */
   main { padding: 14px 20px 30px; }
@@ -129,7 +177,11 @@
   .empty code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
 
   @media (max-width: 1100px) {
-    .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tiles, .tiles.has-agent { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tile.agent { grid-column: 1 / -1; }
+    .agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .agent-grid > :first-child { grid-column: 1 / -1; }
+    .agent-grid2 { grid-template-columns: minmax(0, 1fr); }
     .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 640px) {
@@ -142,6 +194,9 @@
     .tile .dir { padding: 1px 6px; }
     .brandrow { padding-top: 8px; padding-bottom: 4px; gap: 4px 12px; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .agent-grid { grid-template-columns: minmax(0, 1fr); }
+    .tile.agent .agent-extra { display: none; }
+    .sig { font-size: 24px; }
     .price .last { font-size: 18px; }
     .meta { display: none; }
     .chart-wrap { height: 58vh; min-height: 320px; }
@@ -262,9 +317,34 @@
     </svg>`;
   }
 
+  const tabOrder = () => (DATA.agent ? ["agent"] : []).concat(DATA.order);
+  const isTab = l => l === "agent" ? !!DATA.agent : !!DATA.timeframes[l];
+  const SIG = {
+    "LONG-BIAS": { cls: "bullish", short: "▲ LONG", text: "LONG-BIAS" },
+    "SHORT-BIAS": { cls: "bearish", short: "▼ SHORT", text: "SHORT-BIAS" },
+    "NEUTRAAL": { cls: "neutral", short: "◆ NEUTRAAL", text: "NEUTRAAL" },
+  };
+  const VERDICT_SHORT = { range: "Range houdt", up: "↑ Uitbraak", down: "↓ Uitbraak", unclear: "Uitbraak?" };
+  const p100 = x => x == null ? "—" : Math.round(x * 100) + "%";
+
+  function agentTile() {
+    const a = DATA.agent, sig = SIG[a.signal] || SIG.NEUTRAAL;
+    const h = a.horizons || [];
+    const h0 = h[0];
+    const tip = a.summary.join(" ");
+    return `<button class="tile agent ${sig.cls}" role="tab" id="tab-agent" data-tf="agent" aria-controls="panel-agent"
+              aria-selected="false" title="${tip.replace(/"/g, "&quot;")}">
+      <div class="row"><span class="tf">Agent <em>±${a.pct}%</em></span><span class="dir">${sig.short}</span></div>
+      <div class="pct">${h0 ? VERDICT_SHORT[h0.verdict_key] + " " + (h0.verdict_key === "range" ? p100(h0.cal.p_none) : "") : sig.text}</div>
+      ${h.map(z => `<div class="sub">${z.name}: +5% ${p100(z.cal.p_up)} · −5% ${p100(z.cal.p_dn)}</div>`).join("")}
+      <div class="live" data-live-agent>live —</div>
+    </button>`;
+  }
+
   function renderTiles() {
     const nav = document.getElementById("tiles");
-    nav.innerHTML = DATA.order.map(label => {
+    nav.classList.toggle("has-agent", !!DATA.agent);
+    nav.innerHTML = (DATA.agent ? agentTile() : "") + DATA.order.map(label => {
       const tf = DATA.timeframes[label], s = tf.stats;
       const dir = s.direction;
       const horizon = horizonText(tf.bar_seconds * tf.pred_len);
@@ -284,11 +364,12 @@
     nav.querySelectorAll(".tile").forEach(b => {
       b.addEventListener("click", () => select(b.dataset.tf));
       b.addEventListener("keydown", e => {
-        const i = DATA.order.indexOf(b.dataset.tf);
+        const order = tabOrder();
+        const i = order.indexOf(b.dataset.tf);
         let j = null;
-        if (e.key === "ArrowRight") j = (i + 1) % DATA.order.length;
-        if (e.key === "ArrowLeft") j = (i - 1 + DATA.order.length) % DATA.order.length;
-        if (j !== null) { e.preventDefault(); select(DATA.order[j]); document.getElementById("tab-" + DATA.order[j]).focus(); }
+        if (e.key === "ArrowRight") j = (i + 1) % order.length;
+        if (e.key === "ArrowLeft") j = (i - 1 + order.length) % order.length;
+        if (j !== null) { e.preventDefault(); select(order[j]); document.getElementById("tab-" + order[j]).focus(); }
       });
     });
     updateLiveTiles();
@@ -309,12 +390,37 @@
       el.closest(".tile").classList.toggle("stale", expired);
       if (expired) el.innerHTML += ` <span class="no">verlopen</span>`;
     }
+    const ae = document.querySelector("[data-live-agent]");
+    const h0 = DATA.agent && DATA.agent.horizons && DATA.agent.horizons[0];
+    if (ae && h0) {
+      const mv = (livePrice / h0.ref - 1) * 100;
+      ae.innerHTML = `live ${fmtPct(mv)} · ${Math.abs(mv) >= 5 ? '<span class="no">buiten ±5%</span>' : "binnen ±5%"}`;
+      ae.title = `Live ${fmtP(livePrice)} t.o.v. referentie ${fmtP(h0.ref)} (${h0.name})`;
+    }
   }
 
   // ---------------------------------------------------------------- panelen
   function renderPanels() {
     const main = document.getElementById("main");
-    main.innerHTML = DATA.order.map(label => `
+    main.innerHTML = `
+      <section class="panel" id="panel-agent" role="tabpanel" aria-labelledby="tab-agent">
+        <div class="panel-head"><h1>Kronos-agent · ±5% indicator<small id="sub-agent"></small></h1></div>
+        <div class="agent-grid">
+          <div class="card" id="ag-signal"></div>
+          <div class="card" id="ag-h0"></div>
+          <div class="card" id="ag-h1"></div>
+        </div>
+        <div class="agent-grid2">
+          <div class="card"><h3>Analyse</h3><ul class="summary" id="ag-summary"></ul></div>
+          <div class="card"><h3>Timeframes</h3><div id="ag-tfs"></div></div>
+        </div>
+        <p class="note"><b>Hoe rekent de agent?</b> <b>Gekalibreerd</b> (vet) = Kronos' mediane koerspad als richting, plus
+        4.000 paden opgebouwd uit willekeurig getrokken echte BTC-candles van die timeframe (de afgelopen ~1000 candles), dus met
+        echte volatiliteit en uitschieters binnen de candle. <b>Kronos ruw</b> = de eigen gesamplede Kronos-paden; die onderschatten
+        de volatiliteit. <b>Historisch</b> = hoe vaak BTC in die periode binnen dezelfde horizon ±5% raakte, zonder model.
+        "Eerst" = welk niveau als eerste geraakt wordt. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
+        15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen alleen als trendcontext. <b>Geen financieel advies.</b></p>
+      </section>` + DATA.order.map(label => `
       <section class="panel" id="panel-${label}" role="tabpanel" aria-labelledby="tab-${label}">
         <div class="panel-head">
           <h1>BTC-USDT-SWAP · ${label}<small id="sub-${label}"></small></h1>
@@ -447,11 +553,89 @@
     } catch (e) { console.warn("live candles", label, e); }
   }
 
+  function fillAgent() {
+    const a = DATA.agent;
+    if (!a) return;
+    const sig = SIG[a.signal] || SIG.NEUTRAAL;
+    const col = sig.cls === "bullish" ? "bull-t" : sig.cls === "bearish" ? "bear-t" : "";
+    document.getElementById("sub-agent").textContent = `combineert alle timeframes · gemaakt ${ago(a.generated_at)}`;
+    const pos = Math.max(0, Math.min(100, (a.score + 1) * 50));
+    const htf = Object.entries(a.htf || {}).map(([k, v]) =>
+      `${k} <span class="${v === "bullish" ? "bull-t" : "bear-t"}">${v === "bullish" ? "▲" : "▼"}</span>`).join(" · ");
+    document.getElementById("ag-signal").innerHTML = `
+      <h3>Signaal intraday</h3>
+      <div class="sig ${col}">${sig.text}</div>
+      <div class="meter" role="img" aria-label="score ${a.score}"><i style="left:${pos}%"></i></div>
+      <div class="meter-lbl"><span>short</span><span>neutraal</span><span>long</span></div>
+      <div class="sig-sub">score ${a.score >= 0 ? "+" : "−"}${Math.abs(a.score).toFixed(2).replace(".", ",")}
+        · ${a.votes.bullish} bullish / ${a.votes.bearish} bearish<br>trend hogere TF: ${htf || "—"}</div>`;
+
+    (a.horizons || []).forEach((h, i) => {
+      const el = document.getElementById("ag-h" + i);
+      if (!el) return;
+      const tf = DATA.timeframes[h.tf];
+      const X = v => Math.max(0, Math.min(100, (v + 8) / 16 * 100));        // schaal −8% … +8%
+      const rel = p => (p / h.ref - 1) * 100;
+      const fcEnd = rel(tf.stats.median_close_end);
+      const live = livePrice != null ? rel(livePrice) : null;
+      const sp10 = rel(h.cal.p10_end), sp90 = rel(h.cal.p90_end);
+      const row = (name, k, cls) => {
+        const c = h.cal[k], r = h.raw[k], b = h.base.n ? h.base[k] : null;
+        const color = cls === "up" ? "var(--bull)" : cls === "dn" ? "var(--bear)" : "var(--muted)";
+        return `<tr><td>${name}</td>
+          <td class="main"><span class="bar" style="width:${Math.round(c * 46)}px;background:${color}"></span>${p100(c)}</td>
+          <td>${p100(r)}</td><td class="dim">${b == null ? "—" : p100(b)}</td></tr>`;
+      };
+      const distUp = live == null ? null : 5 - live, distDn = live == null ? null : -5 - live;
+      el.innerHTML = `
+        <h3>Binnen ${h.name} <span class="pill ${h.verdict_key}">${h.verdict}</span></h3>
+        <div class="gauge" aria-hidden="true">
+          <div class="track"></div>
+          <div class="inside" style="left:${X(-5)}%;width:${X(5) - X(-5)}%"></div>
+          <div class="spread" style="left:${X(sp10)}%;width:${Math.max(1, X(sp90) - X(sp10))}%" title="10–90% gekalibreerd"></div>
+          <div class="mk fc" style="left:${X(fcEnd)}%"><span>Kronos ${fmtPct(fcEnd, 1)}</span></div>
+          ${live == null ? "" : `<div class="mk live" style="left:${X(live)}%"><span>nu ${fmtPct(live, 1)}</span></div>`}
+          <div class="lvl dn" style="left:${X(-5)}%">−5% ${fmtP0(h.dn_level)}</div>
+          <div class="lvl up" style="left:${X(5)}%">+5% ${fmtP0(h.up_level)}</div>
+        </div>
+        <table class="ptable">
+          <thead><tr><th></th><th>gekalibreerd</th><th>Kronos ruw</th><th>historisch</th></tr></thead>
+          <tbody>
+            ${row("+5% geraakt", "p_up", "up")}
+            ${row("−5% geraakt", "p_dn", "dn")}
+            ${row("+5% eerst", "p_up_first", "up")}
+            ${row("−5% eerst", "p_dn_first", "dn")}
+            ${row("binnen ±5%", "p_none", "in")}
+          </tbody>
+        </table>
+        <div class="dist">referentie ${fmtP(h.ref)} (start ${h.tf}-voorspelling) · horizon tot ${fmtT(h.horizon_end)}<br>
+          ${live == null ? "" : `nu ${fmtP(livePrice)}: nog ${fmtPct(distUp, 1)} tot +5% · ${fmtPct(distDn, 1)} tot −5%`}</div>`;
+    });
+
+    document.getElementById("ag-summary").innerHTML = a.summary.map(l => `<li>${l}</li>`).join("");
+    const rows = a.tf_rows.map(r => `<tr><td>${r.tf}</td>
+        <td class="${r.direction === "bullish" ? "bull-t" : "bear-t"}">${r.direction === "bullish" ? "▲ bull" : "▼ bear"}</td>
+        <td>${fmtPct(r.change_pct)}</td><td>${p100(r.prob_up)}</td><td class="dim">${Math.round(r.weight * 100)}%</td></tr>`).join("");
+    const htfRows = Object.keys(a.htf || {}).map(k => {
+      const s = DATA.timeframes[k].stats;
+      return `<tr><td>${k}</td><td class="${s.direction === "bullish" ? "bull-t" : "bear-t"}">${s.direction === "bullish" ? "▲ bull" : "▼ bear"}</td>
+        <td>${fmtPct(s.change_pct)}</td><td>${p100(s.prob_up)}</td><td class="dim">trend</td></tr>`;
+    }).join("");
+    document.getElementById("ag-tfs").innerHTML = `<table class="ptable">
+      <thead><tr><th>TF</th><th>richting</th><th>verwacht</th><th>P(hoger)</th><th>gewicht</th></tr></thead>
+      <tbody>${rows}${htfRows}</tbody></table>`;
+  }
+
   function select(label, push = true) {
-    if (!DATA.timeframes[label]) label = DATA.order[0];
+    if (!isTab(label)) label = DATA.agent ? "agent" : DATA.order[0];
     active = label;
     document.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-selected", b.dataset.tf === label ? "true" : "false"));
     document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + label));
+    if (label === "agent") {
+      fillAgent();
+      if (push) history.replaceState(null, "", "#agent");
+      return;
+    }
     if (!charts[label]) makeChart(label);
     fillPanel(label);
     refreshLiveCandles(label);
@@ -478,7 +662,7 @@
       c.className = "chg " + (chg >= 0 ? "bull-t" : "bear-t");
       dot.classList.add("on");
       updateLiveTiles();
-      if (active) fillPanel(active);
+      if (active === "agent") fillAgent(); else if (active) fillPanel(active);
     } catch (e) {
       dot.classList.remove("on");
       console.warn("ticker", e);
@@ -503,11 +687,11 @@
     renderTiles();
     renderPanels();
     renderMeta();
-    const start = decodeURIComponent(location.hash.slice(1)) || "1H";
-    select(DATA.timeframes[start] ? start : DATA.order[0], false);
+    const start = decodeURIComponent(location.hash.slice(1)) || (DATA.agent ? "agent" : "1H");
+    select(isTab(start) ? start : DATA.order[0], false);
     refreshTicker();
     setInterval(refreshTicker, 4000);
-    setInterval(() => active && refreshLiveCandles(active), 10000);
+    setInterval(() => active && active !== "agent" && refreshLiveCandles(active), 10000);
     // nieuwe voorspellingen ophalen (de data wordt periodiek opnieuw gegenereerd)
     setInterval(async () => {
       try {
@@ -524,7 +708,7 @@
     }, 5 * 60 * 1000);
     window.addEventListener("hashchange", () => {
       const l = decodeURIComponent(location.hash.slice(1));
-      if (l && l !== active && DATA.timeframes[l]) select(l, false);
+      if (l && l !== active && isTab(l)) select(l, false);
     });
   }
   init();
