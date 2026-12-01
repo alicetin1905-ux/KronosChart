@@ -76,6 +76,13 @@ def main():
                 "mape_path_pct": np.mean(np.abs(med_path - a["close"].values) / a["close"].values) * 100,
                 "naive_mape_path_pct": np.mean(np.abs(last - a["close"].values) / a["close"].values) * 100,
                 "coverage_10_90": np.mean((a["close"].values >= lo) & (a["close"].values <= hi)),
+                "pred_chg_pct": (med_path[-1] / last - 1) * 100,
+                "actual_chg_pct": (end / last - 1) * 100,
+                "prob_up": float(np.mean(p[:, -1, 3] > last)),
+                "end_in_10_90": bool(lo[-1] <= end <= hi[-1]),
+                # hoe ver de prijs onder/boven het contextgemiddelde stond (mean-reversion-check)
+                "ctx_mean_dev_pct": (last / h["close"].mean() - 1) * 100,
+                "past_chg_pct": (last / df["close"].iloc[max(0, ctx_end - 1 - args.pred_len)] - 1) * 100,
             })
             r = rows[-1]
             print(f"[{label}] {r['context_end']}  dir_ok={r['dir_ok']}  fout={r['err_end_pct']:.2f}%  "
