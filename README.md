@@ -6,7 +6,9 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 Wat het script doet:
 
 1. Haalt live, afgesloten candles op van de publieke **OKX** API (`BTC-USDT-SWAP`, geen API-key nodig).
-2. Geeft de laatste 400 candles (OHLCV) als context aan Kronos.
+2. Geeft de laatste 400 candles (OHLCV) als context aan **Kronos-base**, het grootste publiek beschikbare
+   Kronos-model (102M parameters).
+   (Kronos-large, 499M, is niet vrijgegeven.)
 3. Laat Kronos een aantal toekomstpaden samplen (standaard 20) en neemt daarvan de mediaan en percentielen.
 4. Tekent een chart met de historie, de mediane voorspelling als candles, een 10–90% en 25–75%
    onzekerheidsband en de losse paden. Daarnaast schrijft het een CSV en een JSON met de cijfers.
@@ -31,8 +33,8 @@ python btc_futures_forecast.py
 # 4H candles, 30 bars (5 dagen) vooruit, meer paden
 python btc_futures_forecast.py --bar 4H --pred-len 30 --samples 50
 
-# groter model
-python btc_futures_forecast.py --model base
+# kleiner/sneller model
+python btc_futures_forecast.py --model small
 
 # Backtest: de laatste 24 candles verbergen, voorspellen en vergelijken met wat er echt gebeurde
 python btc_futures_forecast.py --backtest
@@ -57,11 +59,11 @@ De resultaten komen in `output/`:
 | `--pred-len` | `24` | aantal candles om te voorspellen |
 | `--lookback` | `400` | aantal candles context (max. 512 voor small/base, 2048 voor mini) |
 | `--samples` | `20` | aantal gesamplede paden; meer paden geven stabielere percentielen maar kosten meer tijd |
-| `--model` | `small` | `mini` (4M), `small` (25M) of `base` (102M parameters) |
+| `--model` | `base` | `base` (102M), `small` (25M) of `mini` (4M parameters) |
 | `--T`, `--top-p` | `1.0`, `0.9` | sampling-temperatuur en nucleus sampling |
 | `--backtest` | uit | voorspel de laatste `pred-len` candles en vergelijk met de werkelijkheid |
 
-Op een gewone CPU duurt `small` met 20 paden × 24 bars ongeveer 30–60 seconden.
+Op een gewone CPU (4 cores) duurt `base` met 30 paden × 24 bars ongeveer 3 minuten; `small` is ongeveer 4× sneller.
 
 ![Voorbeeld backtest](docs/voorbeeld_backtest.png)
 
@@ -96,6 +98,7 @@ op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo 
 
 ```
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
+walk_forward.py           # evaluatie over meerdere historische vensters, modellen naast elkaar
 model/                    # Kronos modelcode, overgenomen van shiyu-coder/Kronos (MIT, commit 67b630e)
 docs/                     # voorbeeldcharts
 ```
