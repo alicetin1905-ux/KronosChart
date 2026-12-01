@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--instrument", default="BTC-USDT-SWAP")
     ap.add_argument("--bar", default="1H")
     ap.add_argument("--models", nargs="+", default=["base", "small"], choices=["mini", "small", "base"])
-    ap.add_argument("--lookbacks", type=int, nargs="+", default=[400], help="contextlengte(s) om te testen")
+    ap.add_argument("--lookbacks", type=int, nargs="+", default=[128], help="contextlengte(s) om te testen")
     ap.add_argument("--pred-len", type=int, default=24)
     ap.add_argument("--windows", type=int, default=12, help="aantal testvensters")
     ap.add_argument("--step", type=int, default=24, help="aantal candles tussen de vensters")

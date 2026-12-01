@@ -276,7 +276,7 @@ def main():
     ap.add_argument("--instrument", default="BTC-USDT-SWAP", help="OKX instId (bv. BTC-USDT-SWAP, BTC-USD-SWAP)")
     ap.add_argument("--bar", default="1H", help="candle-interval: 5m, 15m, 1H, 4H, 1Dutc, ...")
     ap.add_argument("--model", default="base", choices=MODELS)
-    ap.add_argument("--lookback", type=int, default=400, help="aantal historische candles als context")
+    ap.add_argument("--lookback", type=int, default=128, help="aantal historische candles als context")
     ap.add_argument("--pred-len", type=int, default=24, help="aantal candles om te voorspellen")
     ap.add_argument("--samples", type=int, default=20, help="aantal gesamplede toekomstpaden")
     ap.add_argument("--batch", type=int, default=10, help="paden per batch (geheugen/snelheid)")

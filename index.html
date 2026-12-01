@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KronosChart · BTC Futures</title>
+<meta name="description" content="Live BTC-USDT perpetual futures charts met Kronos-base voorspellingen per timeframe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #171d2b;
+    --line: #232a3b;
+    --text: #e6e9ef;
+    --muted: #8a93a6;
+    --faint: #5b6478;
+    --bull: #16c784;
+    --bull-bg: rgba(22, 199, 132, .12);
+    --bull-line: rgba(22, 199, 132, .45);
+    --bear: #ea3943;
+    --bear-bg: rgba(234, 57, 67, .12);
+    --bear-line: rgba(234, 57, 67, .45);
+    --fc: #4da3ff;
+    --fc-2: #b07cff;
+    --band: #f5a623;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { min-height: 100vh; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- vaste titelbalk ---------- */
+  header.topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 14, 20, .92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brandrow {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 10px 20px 8px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand b { font-size: 17px; letter-spacing: .2px; }
+  .brand span { color: var(--muted); font-size: 13px; }
+  .price {
+    display: flex; align-items: baseline; gap: 10px; margin-left: auto;
+    font-family: var(--mono);
+  }
+  .price .last { font-size: 22px; font-weight: 600; transition: color .4s; }
+  .price .chg { font-size: 13px; }
+  .price .flash-up { color: var(--bull); }
+  .price .flash-down { color: var(--bear); }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block;
+    margin-right: 6px; vertical-align: middle;
+  }
+  .live-dot.on { background: var(--bull); box-shadow: 0 0 0 0 rgba(22,199,132,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(22,199,132,.6);} 70% { box-shadow: 0 0 0 7px rgba(22,199,132,0);} 100% { box-shadow: 0 0 0 0 rgba(22,199,132,0);} }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  .tiles {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
+    padding: 4px 20px 12px;
+  }
+  .tile {
+    position: relative; text-align: left; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px 8px; overflow: hidden;
+    transition: transform .12s ease, border-color .15s, background .15s, box-shadow .15s;
+  }
+  .tile:hover { transform: translateY(-1px); }
+  .tile:focus-visible { outline: 2px solid var(--fc); outline-offset: 2px; }
+  .tile.bullish { background: linear-gradient(180deg, var(--bull-bg), transparent 85%), var(--panel); border-color: var(--bull-line); }
+  .tile.bearish { background: linear-gradient(180deg, var(--bear-bg), transparent 85%), var(--panel); border-color: var(--bear-line); }
+  .tile[aria-selected="true"].bullish { box-shadow: inset 0 0 0 2px var(--bull); }
+  .tile[aria-selected="true"].bearish { box-shadow: inset 0 0 0 2px var(--bear); }
+  .tile[aria-selected="true"] .tf::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-left: 6px; vertical-align: middle; }
+  .tile .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .tile .tf { font-weight: 700; font-size: 15px; }
+  .tile .dir { font-size: 11px; font-weight: 700; letter-spacing: .6px; padding: 2px 7px; border-radius: 999px; }
+  .bullish .dir { color: var(--bull); background: var(--bull-bg); }
+  .bearish .dir { color: var(--bear); background: var(--bear-bg); }
+  .tile .pct { font-family: var(--mono); font-size: 19px; font-weight: 600; margin-top: 3px; }
+  .bullish .pct { color: var(--bull); }
+  .bearish .pct { color: var(--bear); }
+  .tile .sub { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .live { font-size: 11.5px; font-family: var(--mono); margin-top: 3px; white-space: nowrap; }
+  .tile .live .ok { color: var(--bull); }
+  .tile .live .no { color: var(--bear); }
+  .tile svg.spark { position: absolute; right: 8px; bottom: 6px; width: 70px; height: 26px; opacity: .9; pointer-events: none; }
+  .tile.stale { opacity: .6; }
+
+  /* ---------- tabblad ---------- */
+  main { padding: 14px 20px 30px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .panel-head h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .panel-head h1 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 18px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .chart-wrap {
+    position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    height: min(62vh, 640px); min-height: 360px; overflow: hidden;
+  }
+  .chart { position: absolute; inset: 0; }
+  .chart-badge {
+    position: absolute; z-index: 3; left: 12px; top: 10px; pointer-events: none;
+    font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    background: rgba(18, 23, 34, .88); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+  }
+  .chart-badge .big { font-size: 15px; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 11.5px; color: var(--muted); }
+  .stat .v { font-family: var(--mono); font-size: 16px; font-weight: 600; margin-top: 3px; }
+  .stat .s { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .bull-t { color: var(--bull); }
+  .bear-t { color: var(--bear); }
+  .note { color: var(--faint); font-size: 12px; margin-top: 16px; line-height: 1.6; max-width: 980px; }
+  .note b { color: var(--muted); font-weight: 600; }
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .empty code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
+
+  @media (max-width: 1100px) {
+    .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .brandrow, .tiles, main { padding-left: 16px; padding-right: 16px; }
+    .tiles { gap: 8px; }
+    .tile { padding: 8px 9px 7px; }
+    .tile .pct { font-size: 16px; }
+    .tile svg.spark, .tile .sub, .word, .chart-badge { display: none; }
+    .tile .live { font-size: 10.5px; }
+    .tile .dir { padding: 1px 6px; }
+    .brandrow { padding-top: 8px; padding-bottom: 4px; gap: 4px 12px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .price .last { font-size: 18px; }
+    .meta { display: none; }
+    .chart-wrap { height: 58vh; min-height: 320px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brandrow">
+    <div class="brand"><b>KronosChart</b><span>BTC-USDT perpetual · OKX</span></div>
+    <div class="meta" id="meta">Kronos-base · laden…</div>
+    <div class="price" aria-live="polite">
+      <span><span class="live-dot" id="liveDot" title="live verbinding"></span><span class="last" id="lastPrice">—</span></span>
+      <span class="chg" id="chg24">—</span>
+    </div>
+  </div>
+  <nav class="tiles" id="tiles" role="tablist" aria-label="Timeframes"></nav>
+</header>
+
+<main id="main">
+  <div class="empty" id="loading">Voorspellingen laden…</div>
+</main>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(() => {
+  "use strict";
+  const INST = "BTC-USDT-SWAP";
+  const OKX = "https://www.okx.com/api/v5/market";
+  const DATA_SRC = "data/forecasts.js";
+  const C = {
+    bg: "#121722", grid: "#1c2231", text: "#8a93a6", line: "#232a3b",
+    bull: "#16c784", bear: "#ea3943", fc: "#4da3ff", fc2: "#b07cff", band: "#f5a623",
+  };
+  // ondoorzichtige bandkleuren (gemengd met de achtergrond) zodat lagen elkaar netjes afdekken
+  const mix = (a, b, t) => {
+    const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const [x, y] = [p(a), p(b)];
+    return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
+  };
+  const BAND_OUTER = mix(C.band, C.bg, 0.13);
+  const BAND_INNER = mix(C.band, C.bg, 0.27);
+
+  const nf1 = new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const nf0 = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
+  const fmtP = v => v == null ? "—" : nf1.format(v);
+  const fmtP0 = v => v == null ? "—" : nf0.format(v);
+  const fmtPct = (v, d = 2) => v == null ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d).replace(".", ",") + "%";
+  const dtf = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmtT = s => dtf.format(new Date(s * 1000));
+  const ago = s => {
+    const d = Math.max(0, Date.now() / 1000 - s);
+    if (d < 90) return "zojuist";
+    if (d < 3600) return Math.round(d / 60) + " min geleden";
+    if (d < 172800) return Math.round(d / 3600) + " uur geleden";
+    return Math.round(d / 86400) + " dagen geleden";
+  };
+  const horizonText = (secs) => {
+    const h = secs / 3600;
+    if (h < 24) return (Math.round(h * 10) / 10 + "").replace(".", ",") + " uur";
+    const d = Math.round(h / 24);
+    if (d < 14) return d + (d === 1 ? " dag" : " dagen");
+    const w = Math.round(d / 7);
+    return w + (w === 1 ? " week" : " weken");
+  };
+  // lightweight-charts toont tijden als UTC: verschuif naar lokale tijd
+  const lt = t => t - new Date(t * 1000).getTimezoneOffset() * 60;
+
+  let DATA = null;
+  let active = null;
+  let livePrice = null;
+  const charts = {};   // label -> {chart, candles, volume, fc, median, bands..., liveTimer}
+
+  // ---------------------------------------------------------------- data
+  function loadData(bust) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = DATA_SRC + (bust ? "?t=" + Date.now() : "");
+      s.onload = () => { s.remove(); window.KRONOS_DATA ? resolve(window.KRONOS_DATA) : reject(new Error("leeg")); };
+      s.onerror = () => { s.remove(); reject(new Error("niet gevonden")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function okx(path) {
+    const r = await fetch(OKX + path, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const js = await r.json();
+    if (js.code !== "0") throw new Error(js.msg || "OKX fout");
+    return js.data;
+  }
+
+  // mediane voorspelde close op tijdstip t (lineair geïnterpoleerd)
+  function forecastAt(tf, t) {
+    const pts = [[tf.context_end, tf.stats.last_close], ...tf.forecast.map(f => [f[0], f[4]])];
+    if (t <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (t <= pts[i][0]) {
+        const [t0, v0] = pts[i - 1], [t1, v1] = pts[i];
+        return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+      }
+    }
+    return null; // horizon verstreken
+  }
+
+  // ---------------------------------------------------------------- tegels
+  function sparkline(tf) {
+    const hist = tf.history.slice(-24).map(h => h[4]);
+    const fc = tf.forecast.map(f => f[4]);
+    const all = hist.concat(fc);
+    const lo = Math.min(...all), hi = Math.max(...all), n = all.length;
+    const X = i => (i / (n - 1)) * 70, Y = v => 24 - ((v - lo) / (hi - lo || 1)) * 22;
+    const pts = (arr, off) => arr.map((v, i) => X(i + off).toFixed(1) + "," + Y(v).toFixed(1)).join(" ");
+    const col = tf.stats.direction === "bullish" ? C.bull : C.bear;
+    return `<svg class="spark" viewBox="0 0 70 26" aria-hidden="true">
+      <polyline points="${pts(hist, 0)}" fill="none" stroke="#6b7489" stroke-width="1.2"/>
+      <polyline points="${pts([hist[hist.length - 1], ...fc], hist.length - 1)}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="3 2"/>
+    </svg>`;
+  }
+
+  function renderTiles() {
+    const nav = document.getElementById("tiles");
+    nav.innerHTML = DATA.order.map(label => {
+      const tf = DATA.timeframes[label], s = tf.stats;
+      const dir = s.direction;
+      const horizon = horizonText(tf.bar_seconds * tf.pred_len);
+      const tip = `${label}: Kronos verwacht ${dir === "bullish" ? "stijging" : "daling"} naar ${fmtP(s.median_close_end)} ` +
+        `(${fmtPct(s.change_pct)}) binnen ${horizon}. P(hoger) ${Math.round(s.prob_up * 100)}%. ` +
+        `10–90%: ${fmtP0(s.p10_close_end)} – ${fmtP0(s.p90_close_end)}. Gemaakt ${ago(tf.generated_at)}.`;
+      return `<button class="tile ${dir}" role="tab" id="tab-${label}" data-tf="${label}" aria-controls="panel-${label}"
+                aria-selected="false" title="${tip}">
+        <div class="row"><span class="tf">${label}</span><span class="dir">${dir === "bullish" ? "▲<span class=\"word\"> BULLISH</span>" : "▼<span class=\"word\"> BEARISH</span>"}</span></div>
+        <div class="pct">${fmtPct(s.change_pct)}</div>
+        <div class="sub">doel ${fmtP0(s.median_close_end)} · ${horizon}</div>
+        <div class="sub">P(hoger) ${Math.round(s.prob_up * 100)}%</div>
+        <div class="live" data-live="${label}">live —</div>
+        ${sparkline(tf)}
+      </button>`;
+    }).join("");
+    nav.querySelectorAll(".tile").forEach(b => {
+      b.addEventListener("click", () => select(b.dataset.tf));
+      b.addEventListener("keydown", e => {
+        const i = DATA.order.indexOf(b.dataset.tf);
+        let j = null;
+        if (e.key === "ArrowRight") j = (i + 1) % DATA.order.length;
+        if (e.key === "ArrowLeft") j = (i - 1 + DATA.order.length) % DATA.order.length;
+        if (j !== null) { e.preventDefault(); select(DATA.order[j]); document.getElementById("tab-" + DATA.order[j]).focus(); }
+      });
+    });
+    updateLiveTiles();
+  }
+
+  function updateLiveTiles() {
+    if (!DATA || livePrice == null) return;
+    const now = Date.now() / 1000;
+    for (const label of DATA.order) {
+      const tf = DATA.timeframes[label], s = tf.stats;
+      const el = document.querySelector(`[data-live="${label}"]`);
+      if (!el) continue;
+      const move = (livePrice / s.last_close - 1) * 100;
+      const withFc = (move >= 0) === (s.direction === "bullish");
+      const expired = now > s.horizon_end + tf.bar_seconds;
+      el.innerHTML = `live ${fmtPct(move)} <span class="${withFc ? "ok" : "no"}">${withFc ? "✓<span class=\"word\"> volgt</span>" : "✗<span class=\"word\"> tegen</span>"}</span>`;
+      el.title = `Prijs nu ${fmtP(livePrice)} t.o.v. ${fmtP(s.last_close)} bij de start van de voorspelling`;
+      el.closest(".tile").classList.toggle("stale", expired);
+      if (expired) el.innerHTML += ` <span class="no">verlopen</span>`;
+    }
+  }
+
+  // ---------------------------------------------------------------- panelen
+  function renderPanels() {
+    const main = document.getElementById("main");
+    main.innerHTML = DATA.order.map(label => `
+      <section class="panel" id="panel-${label}" role="tabpanel" aria-labelledby="tab-${label}">
+        <div class="panel-head">
+          <h1>BTC-USDT-SWAP · ${label}<small id="sub-${label}"></small></h1>
+          <div class="legend">
+            <span><i style="background:${C.bull}"></i>live candles</span>
+            <span><i style="background:${C.fc};opacity:.75"></i>Kronos candles (mediaan)</span>
+            <span><i style="background:${C.fc};height:3px"></i>mediane koers</span>
+            <span><i style="background:${BAND_INNER}"></i>25–75%</span>
+            <span><i style="background:${BAND_OUTER};outline:1px dashed ${C.band}"></i>10–90%</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-badge" id="badge-${label}"></div>
+          <div class="chart" id="chart-${label}"></div>
+        </div>
+        <div class="stats" id="stats-${label}"></div>
+      </section>`).join("") + `
+      <p class="note"><b>Hoe werkt dit?</b> Live candles en prijs komen rechtstreeks van de OKX API. De voorspelling komt van
+      <b>Kronos-base</b> (102M parameters), een foundation model voor candlestick-data, dat per timeframe een aantal toekomstpaden
+      samplet. De blauwe candles zijn de mediaan daarvan, de gekleurde banden tonen de spreiding. Kronos onderschat in onze tests de
+      volatiliteit van BTC: echte bewegingen vallen vaker buiten de band dan je zou verwachten.
+      <b>Dit is geen financieel advies.</b></p>`;
+  }
+
+  function fillPanel(label) {
+    const tf = DATA.timeframes[label], s = tf.stats;
+    const horizon = horizonText(tf.bar_seconds * tf.pred_len);
+    const dirCls = s.direction === "bullish" ? "bull-t" : "bear-t";
+    document.getElementById("sub-" + label).textContent =
+      `${DATA.model} voorspelling · ${tf.pred_len} candles (${horizon}) vooruit · gemaakt ${ago(tf.generated_at)}`;
+    document.getElementById("badge-" + label).innerHTML =
+      `<span class="big ${dirCls}">${s.direction === "bullish" ? "▲ BULLISH" : "▼ BEARISH"} ${fmtPct(s.change_pct)}</span><br>` +
+      `start ${fmtP(s.last_close)} → doel ${fmtP(s.median_close_end)}<br>` +
+      `P(hoger) ${Math.round(s.prob_up * 100)}% · 10–90% ${fmtP0(s.p10_close_end)}–${fmtP0(s.p90_close_end)}`;
+    const now = Date.now() / 1000;
+    const done = Math.min(tf.pred_len, Math.max(0, Math.floor((now - tf.context_end) / tf.bar_seconds)));
+    const fcNow = forecastAt(tf, now);
+    const dev = (fcNow != null && livePrice != null) ? (livePrice / fcNow - 1) * 100 : null;
+    const cards = [
+      ["Start voorspelling", fmtP(s.last_close), fmtT(tf.context_end)],
+      ["Mediaan doel", `<span class="${dirCls}">${fmtP(s.median_close_end)}</span>`, `${fmtPct(s.change_pct)} · ${fmtT(s.horizon_end)}`],
+      ["10–90% bereik einde", `${fmtP0(s.p10_close_end)} – ${fmtP0(s.p90_close_end)}`, `breedte ${fmtPct((s.p90_close_end - s.p10_close_end) / s.last_close * 100, 1).replace("+", "")}`],
+      ["Kans hoger", `<span class="${dirCls}">${Math.round(s.prob_up * 100)}%</span>`, `${tf.samples} gesamplede paden`],
+      ["Verwachte top / bodem", `${fmtP0(s.max_high_median)} / ${fmtP0(s.min_low_median)}`, "mediaan van paden"],
+      ["Live vs. voorspelling", dev == null ? "—" : `<span class="${dev >= 0 ? "bull-t" : "bear-t"}">${fmtPct(dev)}</span>`,
+        `${done}/${tf.pred_len} candles verstreken`],
+    ];
+    document.getElementById("stats-" + label).innerHTML = cards.map(([k, v, sub]) =>
+      `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`).join("");
+  }
+
+  function makeChart(label) {
+    const el = document.getElementById("chart-" + label);
+    const chart = LightweightCharts.createChart(el, {
+      autoSize: true,
+      layout: { background: { type: "solid", color: C.bg }, textColor: C.text, fontFamily: "Inter, system-ui, sans-serif", fontSize: 12 },
+      grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
+      rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.1, bottom: 0.2 } },
+      timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 7 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      localization: { locale: "nl-NL", priceFormatter: p => nf1.format(p) },
+    });
+    const area = (top) => chart.addAreaSeries({
+      topColor: top, bottomColor: top, lineColor: "rgba(0,0,0,0)", lineWidth: 1,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    // banden: elke laag vult tot de onderkant, de volgende laag dekt het deel eronder af
+    const p90 = area(BAND_OUTER), p75 = area(BAND_INNER), p25 = area(BAND_OUTER), p10 = area(C.bg);
+    const volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+    const edge = () => chart.addLineSeries({
+      color: C.band, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    const e90 = edge(), e10 = edge();
+    const candles = chart.addCandlestickSeries({
+      upColor: C.bull, downColor: C.bear, borderUpColor: C.bull, borderDownColor: C.bear,
+      wickUpColor: C.bull, wickDownColor: C.bear, priceLineVisible: true, priceLineColor: "#8a93a6",
+    });
+    const fc = chart.addCandlestickSeries({
+      upColor: "rgba(77,163,255,.55)", downColor: "rgba(176,124,255,.55)",
+      borderUpColor: C.fc, borderDownColor: C.fc2, wickUpColor: C.fc, wickDownColor: C.fc2,
+      priceLineVisible: false, lastValueVisible: false,
+    });
+    const median = chart.addLineSeries({
+      color: C.fc, lineWidth: 3, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false,
+      title: "Kronos",
+    });
+    charts[label] = { chart, candles, volume, fc, median, p90, p75, p25, p10, e90, e10, fitted: false };
+    setForecast(label);
+  }
+
+  function setForecast(label) {
+    const c = charts[label]; if (!c) return;
+    const tf = DATA.timeframes[label], s = tf.stats;
+    const start = { time: lt(tf.context_end), value: s.last_close };
+    const line = idx => [start, ...tf.forecast.map(f => ({ time: lt(f[0]), value: f[idx] }))];
+    c.fc.setData(tf.forecast.map(f => ({ time: lt(f[0]), open: f[1], high: f[2], low: f[3], close: f[4] })));
+    c.median.setData(line(4));
+    c.p90.setData(line(8)); c.p75.setData(line(7)); c.p25.setData(line(6)); c.p10.setData(line(5));
+    c.e90.setData(line(8)); c.e10.setData(line(5));
+    if (!c.liveLoaded) setHistory(label, tf.history.map(h => ({ t: h[0], o: h[1], h: h[2], l: h[3], c: h[4], v: h[5] })));
+  }
+
+  function setHistory(label, rows) {
+    const c = charts[label], tf = DATA.timeframes[label];
+    c.candles.setData(rows.map(r => ({ time: lt(r.t), open: r.o, high: r.h, low: r.l, close: r.c })));
+    c.volume.setData(rows.map(r => ({ time: lt(r.t), value: r.v, color: r.c >= r.o ? "rgba(22,199,132,.35)" : "rgba(234,57,67,.35)" })));
+    c.candles.setMarkers([{ time: lt(tf.context_end), position: "aboveBar", color: C.fc, shape: "arrowDown", text: "Kronos start" }]);
+    if (!c.fitted) {
+      // genoeg historie voor context, maar de voorspelling krijgt ~1/3 van de breedte
+      const narrow = window.innerWidth < 640;
+      const nHist = Math.round(narrow ? Math.max(24, tf.pred_len * 1.3) : Math.max(48, tf.pred_len * 2.2));
+      const lastT = lt(tf.forecast[tf.forecast.length - 1][0]);
+      const ctxIdx = rows.findIndex(r => r.t >= tf.context_end);
+      const anchor = ctxIdx >= 0 ? ctxIdx : rows.length - 1;
+      const firstT = lt(rows[Math.max(0, anchor - nHist)].t);
+      c.chart.timeScale().setVisibleRange({ from: firstT, to: lastT });
+      c.fitted = true;
+    }
+  }
+
+  async function refreshLiveCandles(label) {
+    const tf = DATA.timeframes[label];
+    try {
+      const d = await okx(`/candles?instId=${INST}&bar=${tf.bar}&limit=300`);
+      const rows = d.map(r => ({ t: +r[0] / 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })).reverse();
+      charts[label].liveLoaded = true;
+      setHistory(label, rows);
+    } catch (e) { console.warn("live candles", label, e); }
+  }
+
+  function select(label, push = true) {
+    if (!DATA.timeframes[label]) label = DATA.order[0];
+    active = label;
+    document.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-selected", b.dataset.tf === label ? "true" : "false"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + label));
+    if (!charts[label]) makeChart(label);
+    fillPanel(label);
+    refreshLiveCandles(label);
+    if (push) history.replaceState(null, "", "#" + label);
+  }
+
+  // ---------------------------------------------------------------- live prijs
+  let prevPrice = null;
+  async function refreshTicker() {
+    const dot = document.getElementById("liveDot");
+    try {
+      const [t] = await okx(`/ticker?instId=${INST}`);
+      livePrice = +t.last;
+      const el = document.getElementById("lastPrice");
+      el.textContent = fmtP(livePrice);
+      if (prevPrice != null && livePrice !== prevPrice) {
+        el.classList.remove("flash-up", "flash-down");
+        el.classList.add(livePrice > prevPrice ? "flash-up" : "flash-down");
+      }
+      prevPrice = livePrice;
+      const chg = (livePrice / +t.open24h - 1) * 100;
+      const c = document.getElementById("chg24");
+      c.textContent = fmtPct(chg) + " 24u";
+      c.className = "chg " + (chg >= 0 ? "bull-t" : "bear-t");
+      dot.classList.add("on");
+      updateLiveTiles();
+      if (active) fillPanel(active);
+    } catch (e) {
+      dot.classList.remove("on");
+      console.warn("ticker", e);
+    }
+  }
+
+  function renderMeta() {
+    document.getElementById("meta").textContent =
+      `${DATA.model} · voorspellingen bijgewerkt ${ago(DATA.updated_at)} · tijden lokaal`;
+  }
+
+  // ---------------------------------------------------------------- start
+  async function init() {
+    try {
+      DATA = await loadData(false);
+    } catch (e) {
+      document.getElementById("main").innerHTML =
+        `<div class="empty">Geen voorspellingsdata gevonden (<code>${DATA_SRC}</code>).<br><br>
+         Genereer die met <code>python build_dashboard_data.py</code>.</div>`;
+      return;
+    }
+    renderTiles();
+    renderPanels();
+    renderMeta();
+    const start = decodeURIComponent(location.hash.slice(1)) || "1H";
+    select(DATA.timeframes[start] ? start : DATA.order[0], false);
+    refreshTicker();
+    setInterval(refreshTicker, 4000);
+    setInterval(() => active && refreshLiveCandles(active), 10000);
+    // nieuwe voorspellingen ophalen (de data wordt periodiek opnieuw gegenereerd)
+    setInterval(async () => {
+      try {
+        const d = await loadData(true);
+        if (d.updated_at !== DATA.updated_at) {
+          DATA = d;
+          const keep = active;
+          renderTiles();
+          Object.keys(charts).forEach(setForecast);
+          select(keep, false);
+        }
+        renderMeta();
+      } catch (e) { /* oude data blijft staan */ }
+    }, 5 * 60 * 1000);
+    window.addEventListener("hashchange", () => {
+      const l = decodeURIComponent(location.hash.slice(1));
+      if (l && l !== active && DATA.timeframes[l]) select(l, false);
+    });
+  }
+  init();
+})();
+</script>
+</body>
+</html>

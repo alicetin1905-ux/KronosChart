@@ -1,0 +1,66 @@
+name: Dashboard bijwerken
+
+# Rekent elk uur de Kronos-base voorspellingen voor alle timeframes opnieuw door en
+# publiceert index.html + data/ naar GitHub Pages (Settings > Pages > Source: GitHub Actions).
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "build_dashboard_data.py", "btc_futures_forecast.py", "model/**"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Afhankelijkheden installeren
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Modelgewichten cachen
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kronos-base-v1
+
+      - name: Voorspellingen genereren
+        run: python build_dashboard_data.py
+
+      - name: Site samenstellen
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/forecasts.js data/forecasts.json _site/data/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
