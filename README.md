@@ -21,7 +21,10 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
 ### Kronos-agent: ±5% indicator voor daytraders
 
 De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle timeframes tot één indicator
-(`kronos_agent.py`, draait elk uur mee):
+(`kronos_agent.py`, draait elk uur mee). In de titelbalk staat de agent-tegel apart, met een draad naar
+elke TF-tegel. Bij elke live prijstick loopt er een datapuls van elke TF naar de agent: groen/rood = richting
+van die TF, grootte = gewicht in het signaal, oranje = contextlengtes oneens (telt niet mee), gestippeld =
+1D/1W als context, grijs = verlopen voorspelling. Hover over een tegel om zijn draad te markeren.
 
 - **Grafiek met de voorspelling van de agent** (schakelaar 24 uur · 1H / 5 dagen · 4H): live candles met de
   voorspellingskegel van de agent, dus de gekalibreerde paden als 25–75%- en 10–90%-banden plus de mediaan, en

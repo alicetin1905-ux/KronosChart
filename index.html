@@ -105,6 +105,34 @@
   .tiles.has-agent .tile svg.spark { width: 54px; }
   .tile.agent .tf em { font-style: normal; color: var(--muted); font-weight: 500; }
 
+  /* ---------- agent-hub + datadraden ---------- */
+  .tiles { position: relative; }
+  .tile { z-index: 1; }
+  .tiles.has-agent { padding-bottom: 24px; }
+  .tiles.has-agent .tile.agent { margin-right: 30px; border-width: 1.5px; background-color: var(--panel-2); }
+  .tile.agent { --hub: var(--muted); }
+  .tile.agent.bullish { --hub: var(--bull); }
+  .tile.agent.bearish { --hub: var(--bear); }
+  .tile.agent::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+                       opacity: 0; box-shadow: inset 0 0 26px -4px var(--hub); }
+  .tile.agent.rx::after { animation: hubrx 1s ease-out; }
+  @keyframes hubrx { 0% { opacity: 1; } 100% { opacity: 0; } }
+  svg.wires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+  .wires .w { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .4; transition: opacity .15s, stroke-width .15s; }
+  .wires .w.bullish { stroke: var(--bull); } .wires .w.bearish { stroke: var(--bear); }
+  .wires .w.mixed { stroke: var(--band); opacity: .3; }
+  .wires .w.ctx { stroke-dasharray: 3 3; }
+  .wires .w.stale { stroke: var(--faint); opacity: .3; }
+  .wires .w.hot { opacity: 1; stroke-width: 2.2; }
+  .wires circle.bullish { fill: var(--bull); } .wires circle.bearish { fill: var(--bear); }
+  .wires circle.mixed { fill: var(--band); } .wires circle.stale { fill: var(--faint); }
+  .wires .port { stroke: var(--bg); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+  .wires .tp { opacity: .8; transform-box: fill-box; transform-origin: center; }
+  .wires .rx { animation: portrx .7s ease-out; }
+  @keyframes portrx { 0% { transform: scale(2.3); } 100% { transform: scale(1); } }
+  .wires .pulse { filter: drop-shadow(0 0 3px currentColor); }
+  .wires .pulse.bullish { color: var(--bull); } .wires .pulse.bearish { color: var(--bear); } .wires .pulse.mixed { color: var(--band); }
+
   /* ---------- agent ---------- */
   .agent-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.45fr); gap: 12px; }
   .agent-grid2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
@@ -209,6 +237,8 @@
   @media (max-width: 1100px) {
     .tiles, .tiles.has-agent { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .tile.agent { grid-column: 1 / -1; }
+    .tiles.has-agent { padding-bottom: 12px; }
+    .tiles.has-agent .tile.agent { margin-right: 0; margin-bottom: 16px; }
     .agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .agent-grid > :first-child { grid-column: 1 / -1; }
     .agent-grid2 { grid-template-columns: minmax(0, 1fr); }
@@ -399,8 +429,10 @@
         <div class="live" data-live="${label}">live —</div>
         ${sparkline(tf)}
       </button>`;
-    }).join("");
+    }).join("") + (DATA.agent ? `<svg class="wires" aria-hidden="true"></svg>` : "");
     nav.querySelectorAll(".tile").forEach(b => {
+      b.addEventListener("mouseenter", () => hotWires(b.dataset.tf, true));
+      b.addEventListener("mouseleave", () => hotWires(b.dataset.tf, false));
       b.addEventListener("click", () => select(b.dataset.tf));
       b.addEventListener("keydown", e => {
         const order = tabOrder();
@@ -412,6 +444,156 @@
       });
     });
     updateLiveTiles();
+    requestAnimationFrame(drawWires);
+  }
+
+  // ------------------------------------------------ datadraden TF -> agent
+  // Elke TF-tegel is met een draad aan de agent-tegel verbonden. Bij elke live tick
+  // loopt er een puls over de draad (kleur = richting, grootte = gewicht in het signaal,
+  // oranje = contextlengtes oneens, gestippeld = 1D/1W als context).
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const reduceMotion = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  let wires = [], pulses = [], rafOn = false;
+
+  function wireInfo(label) {
+    const row = DATA.agent && (DATA.agent.tf_rows || []).find(r => r.tf === label);
+    if (row) return { dir: row.direction, weight: row.weight || 0, mixed: !row.consistent, ctx: false };
+    return { dir: DATA.timeframes[label].stats.direction, weight: 0, mixed: false, ctx: true };
+  }
+
+  function roundPath(pts, rad = 5) {
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (i === pts.length - 1) { d += ` L${x.toFixed(1)},${y.toFixed(1)}`; break; }
+      const [px, py] = pts[i - 1], [nx, ny] = pts[i + 1];
+      const l1 = Math.hypot(x - px, y - py), l2 = Math.hypot(nx - x, ny - y);
+      const r = Math.min(rad, l1 / 2, l2 / 2);
+      const ax = x - (x - px) / (l1 || 1) * r, ay = y - (y - py) / (l1 || 1) * r;
+      const bx = x + (nx - x) / (l2 || 1) * r, by = y + (ny - y) / (l2 || 1) * r;
+      d += ` L${ax.toFixed(1)},${ay.toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function drawWires() {
+    const nav = document.getElementById("tiles");
+    const svg = nav && nav.querySelector("svg.wires");
+    const ag = document.getElementById("tab-agent");
+    pulses.forEach(p => p.c.remove()); pulses = []; wires = [];
+    if (!svg || !ag) return;
+    svg.innerHTML = "";
+    const N = nav.getBoundingClientRect();
+    const box = el => {
+      const b = el.getBoundingClientRect(), l = b.left - N.left, t = b.top - N.top;
+      return { l, t, r: l + b.width, b: t + b.height, h: b.height, cx: l + b.width / 2, cy: t + b.height / 2 };
+    };
+    const A = box(ag);
+    const tiles = DATA.order.map(label => ({ label, el: document.getElementById("tab-" + label) }))
+      .filter(x => x.el).map(x => ({ ...x, R: box(x.el) }));
+    if (!tiles.length) return;
+    const n = tiles.length;
+    const gap = parseFloat(getComputedStyle(nav).columnGap) || 10;
+    const side = tiles.every(x => x.R.l >= A.r - 1);
+    const firstTop = Math.min(...tiles.map(x => x.R.t));
+    tiles.forEach((x, i) => {
+      const T = x.R;
+      let pts;
+      if (side) {
+        // desktop: omlaag naar een bus onder de tegels, links naar de ruggengraat naast de agent,
+        // omhoog en de agent in. Verder weg = lager in de bus en dichter bij de agent: geen kruisingen.
+        const room = tiles[0].R.l - A.r;
+        const sx = Math.min(4, Math.max(1.5, (room - 12) / Math.max(1, n - 1)));
+        const pStep = Math.min(9, Math.max(4, (A.h - 30) / Math.max(1, n - 1)));
+        const busY = T.b + 4 + i * 2.7;
+        const spineX = tiles[0].R.l - 6 - i * sx;
+        const portY = A.cy - (n - 1) / 2 * pStep + i * pStep;
+        pts = [[T.cx, T.b], [T.cx, busY], [spineX, busY], [spineX, portY], [A.r, portY]];
+      } else if (T.t <= firstTop + 2) {
+        // tablet/mobiel, eerste rij: recht omhoog de agent in
+        pts = [[T.cx, T.t], [T.cx, A.b]];
+      } else {
+        // latere rijen: door de tussenruimtes omhoog
+        // eerste kolom via de rechter tussenruimte (links is buiten de agent), de rest via links;
+        // twee draden in dezelfde tussenruimte liggen 4px uit elkaar
+        const gy = T.t - gap / 2;
+        const gx = T.l - gap / 2 < A.l + 2 ? T.r + gap / 2 - 2 : T.l - gap / 2 + 2;
+        pts = [[T.cx, T.t], [T.cx, gy], [gx, gy], [gx, A.b]];
+      }
+      const info = wireInfo(x.label);
+      const tone = info.mixed ? "mixed" : info.dir;
+      const path = document.createElementNS(SVGNS, "path");
+      path.setAttribute("d", roundPath(pts));
+      path.setAttribute("class", `w ${info.dir}${info.mixed ? " mixed" : ""}${info.ctx ? " ctx" : ""}`);
+      const dot = (cls, [cx, cy], r) => {
+        const c = document.createElementNS(SVGNS, "circle");
+        c.setAttribute("class", cls); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r);
+        return c;
+      };
+      const tp = dot("tp " + tone, pts[0], 2.2);
+      const port = dot("port " + tone, pts[pts.length - 1], 3.2);
+      const title = document.createElementNS(SVGNS, "title");
+      title.textContent = `${x.label} → agent: ${info.ctx ? "context (hogere timeframe)" : "gewicht " + Math.round(info.weight * 100) + "%"}` +
+        (info.mixed ? ", contextlengtes oneens (telt niet mee)" : "");
+      port.appendChild(title);
+      svg.append(path, tp, port);
+      wires.push({ label: x.label, el: x.el, path, tp, port, tone, len: path.getTotalLength(),
+                   r: info.ctx ? 2.2 : info.mixed ? 2.4 : 2 + info.weight * 5 });
+    });
+    syncStaleWires();
+  }
+
+  function syncStaleWires() {
+    wires.forEach(w => {
+      const st = w.el.classList.contains("stale");
+      w.path.classList.toggle("stale", st);
+      w.port.classList.toggle("stale", st);
+    });
+  }
+
+  function hotWires(label, on) {
+    wires.forEach(w => { if (label === "agent" || w.label === label) w.path.classList.toggle("hot", on); });
+  }
+
+  function replay(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+
+  function arrive(w) {
+    replay(w.port, "rx");
+    const ag = document.getElementById("tab-agent");
+    if (ag) replay(ag, "rx");
+  }
+
+  function emitPulses() {
+    if (!wires.length || document.hidden) return;
+    syncStaleWires();
+    wires.forEach((w, i) => {
+      if (w.path.classList.contains("stale")) return;
+      setTimeout(() => {
+        if (!w.path.isConnected) return;
+        replay(w.tp, "rx");
+        if (reduceMotion.matches) { arrive(w); return; }
+        const c = document.createElementNS(SVGNS, "circle");
+        c.setAttribute("class", "pulse " + w.tone);
+        c.setAttribute("r", w.r.toFixed(2));
+        const p0 = w.path.getPointAtLength(0);
+        c.setAttribute("cx", p0.x); c.setAttribute("cy", p0.y);
+        w.path.ownerSVGElement.appendChild(c);
+        pulses.push({ w, c, t0: performance.now(), dur: 650 + Math.min(w.len, 1100) * 1.5 });
+        if (!rafOn) { rafOn = true; requestAnimationFrame(stepPulses); }
+      }, i * 110);
+    });
+  }
+
+  function stepPulses(now) {
+    pulses = pulses.filter(p => {
+      const k = Math.min(1, Math.max(0, (now - p.t0) / p.dur));
+      const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const pt = p.w.path.getPointAtLength(p.w.len * e);
+      p.c.setAttribute("cx", pt.x); p.c.setAttribute("cy", pt.y);
+      if (k >= 1) { p.c.remove(); arrive(p.w); return false; }
+      return true;
+    });
+    if (pulses.length) requestAnimationFrame(stepPulses); else rafOn = false;
   }
 
   function updateLiveTiles() {
@@ -946,6 +1128,7 @@
       c.className = "chg " + (chg >= 0 ? "bull-t" : "bear-t");
       dot.classList.add("on");
       updateLiveTiles();
+      emitPulses();
       if (active === "agent") fillAgent(); else if (active) fillPanel(active);
     } catch (e) {
       dot.classList.remove("on");
@@ -971,6 +1154,11 @@
     renderTiles();
     renderPanels();
     renderMeta();
+    let wireRaf = 0;
+    const redraw = () => { cancelAnimationFrame(wireRaf); wireRaf = requestAnimationFrame(drawWires); };
+    if (window.ResizeObserver) new ResizeObserver(redraw).observe(document.getElementById("tiles"));
+    window.addEventListener("resize", redraw);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
     const start = decodeURIComponent(location.hash.slice(1)) || (DATA.agent ? "agent" : "1H");
     select(isTab(start) ? start : DATA.order[0], false);
     refreshTicker();
