@@ -1,26 +1,24 @@
 name: Dashboard bijwerken
 
-# Rekent elk uur de Kronos-base voorspellingen voor alle timeframes opnieuw door en
-# publiceert index.html + data/ naar GitHub Pages (Settings > Pages > Source: GitHub Actions).
+# Rekent elk uur de Kronos-base voorspellingen (en de agent) voor alle timeframes opnieuw door
+# en commit data/ naar main. GitHub Pages ("Deploy from a branch: main") publiceert dat automatisch.
 on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["index.html", "build_dashboard_data.py", "btc_futures_forecast.py", "kronos_agent.py", "model/**", ".github/workflows/dashboard.yml"]
+    paths: ["build_dashboard_data.py", "btc_futures_forecast.py", "kronos_agent.py", "model/**", ".github/workflows/dashboard.yml"]
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: dashboard-data
   cancel-in-progress: false
 
 jobs:
-  build:
+  update:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -44,23 +42,15 @@ jobs:
       - name: Voorspellingen genereren
         run: python build_dashboard_data.py
 
-      - name: Site samenstellen
+      - name: Data committen naar main
         run: |
-          mkdir -p _site/data
-          cp index.html _site/
-          cp data/forecasts.js data/forecasts.json _site/data/
-
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: _site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then echo "Geen wijzigingen."; exit 0; fi
+          git commit -m "Voorspellingen bijwerken ($(date -u +'%Y-%m-%d %H:%M') UTC)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
