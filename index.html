@@ -143,6 +143,16 @@
   .summary { margin: 0; padding-left: 18px; line-height: 1.65; font-size: 14px; }
   .summary li { margin-bottom: 4px; }
   .summary li:last-child { color: var(--muted); font-size: 12.5px; }
+  .fut-card { margin-top: 12px; }
+  .fut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .fut-item { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; min-width: 0; }
+  .fut-item.pos { border-left-color: var(--bull); }
+  .fut-item.neg { border-left-color: var(--bear); }
+  .fut-item .k { font-size: 12px; color: var(--muted); }
+  .fut-item .v { font-family: var(--mono); font-size: 18px; font-weight: 600; margin-top: 2px; }
+  .fut-item .x { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .fut-item .t { font-size: 12.5px; margin-top: 6px; line-height: 1.5; }
+  .fut-item .live-tag { font-size: 10px; color: var(--bull); margin-left: 6px; font-family: var(--mono); }
 
   /* ---------- tabblad ---------- */
   main { padding: 14px 20px 30px; }
@@ -182,6 +192,7 @@
     .agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .agent-grid > :first-child { grid-column: 1 / -1; }
     .agent-grid2 { grid-template-columns: minmax(0, 1fr); }
+    .fut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 640px) {
@@ -195,6 +206,7 @@
     .brandrow { padding-top: 8px; padding-bottom: 4px; gap: 4px 12px; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .agent-grid { grid-template-columns: minmax(0, 1fr); }
+    .fut-grid { grid-template-columns: minmax(0, 1fr); }
     .tile.agent .agent-extra { display: none; }
     .sig { font-size: 24px; }
     .price .last { font-size: 18px; }
@@ -337,6 +349,7 @@
       <div class="row"><span class="tf">Agent <em>±${a.pct}%</em></span><span class="dir">${sig.short}</span></div>
       <div class="pct">${h0 ? VERDICT_SHORT[h0.verdict_key] + " " + (h0.verdict_key === "range" ? p100(h0.cal.p_none) : "") : sig.text}</div>
       ${h.map(z => `<div class="sub">${z.name}: +5% ${p100(z.cal.p_up)} · −5% ${p100(z.cal.p_dn)}</div>`).join("")}
+      ${DATA.futures ? `<div class="sub">futures: ${DATA.futures.label}${DATA.futures.breakout_pressure ? " · squeeze-druk" : ""}</div>` : ""}
       <div class="live" data-live-agent>live —</div>
     </button>`;
   }
@@ -414,11 +427,15 @@
           <div class="card"><h3>Analyse</h3><ul class="summary" id="ag-summary"></ul></div>
           <div class="card"><h3>Timeframes</h3><div id="ag-tfs"></div></div>
         </div>
+        <div class="card fut-card"><h3><span>Futures-context · positionering op OKX</span><span id="ag-fut-label"></span></h3>
+          <div class="fut-grid" id="ag-fut"></div></div>
         <p class="note"><b>Hoe rekent de agent?</b> <b>Gekalibreerd</b> (vet) = Kronos' mediane koerspad als richting, plus
         4.000 paden opgebouwd uit willekeurig getrokken echte BTC-candles van die timeframe (de afgelopen ~1000 candles), dus met
         echte volatiliteit en uitschieters binnen de candle. <b>Kronos ruw</b> = de eigen gesamplede Kronos-paden; die onderschatten
         de volatiliteit. <b>Historisch</b> = hoe vaak BTC in die periode binnen dezelfde horizon ±5% raakte, zonder model.
-        "Eerst" = welk niveau als eerste geraakt wordt. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
+        "Eerst" = welk niveau als eerste geraakt wordt. <b>Futures-context</b> vergelijkt funding, open interest,
+        long/short-verhouding en taker-volume met de afgelopen 30 dagen. Dit zijn vuistregels als extra context; ze
+        veranderen de Kronos-kansen niet. Het signaal (LONG/SHORT/NEUTRAAL) is de gewogen kans op stijging van
         15m (15%), 30m (20%), 1H (30%) en 4H (35%). 1D en 1W tellen alleen als trendcontext. <b>Geen financieel advies.</b></p>
       </section>` + DATA.order.map(label => `
       <section class="panel" id="panel-${label}" role="tabpanel" aria-labelledby="tab-${label}">
@@ -613,6 +630,7 @@
     });
 
     document.getElementById("ag-summary").innerHTML = a.summary.map(l => `<li>${l}</li>`).join("");
+    fillFutures();
     const rows = a.tf_rows.map(r => `<tr><td>${r.tf}</td>
         <td class="${r.direction === "bullish" ? "bull-t" : "bear-t"}">${r.direction === "bullish" ? "▲ bull" : "▼ bear"}</td>
         <td>${fmtPct(r.change_pct)}</td><td>${p100(r.prob_up)}</td><td class="dim">${Math.round(r.weight * 100)}%</td></tr>`).join("");
@@ -624,6 +642,43 @@
     document.getElementById("ag-tfs").innerHTML = `<table class="ptable">
       <thead><tr><th>TF</th><th>richting</th><th>verwacht</th><th>P(hoger)</th><th>gewicht</th></tr></thead>
       <tbody>${rows}${htfRows}</tbody></table>`;
+  }
+
+  let liveFut = null;  // live funding / OI uit de browser
+  function fillFutures() {
+    const f = DATA.futures, box = document.getElementById("ag-fut");
+    if (!box) return;
+    if (!f) { box.innerHTML = '<div class="fut-item">Futures-data niet beschikbaar bij de laatste update.</div>'; return; }
+    document.getElementById("ag-fut-label").innerHTML =
+      `<span class="pill ${f.score > 0 ? "up" : f.score < 0 ? "down" : "range"}">${f.label} (${f.score > 0 ? "+" : ""}${f.score})</span>` +
+      (f.breakout_pressure ? ' <span class="pill unclear">squeeze-druk</span>' : "");
+    const fmtV = it => {
+      if (it.key === "funding") return (it.value >= 0 ? "+" : "−") + Math.abs(it.value).toFixed(4).replace(".", ",") + "%";
+      if (it.key === "oi") return fmtPct(it.value, 1);
+      if (it.key === "ls") return it.value.toFixed(2).replace(".", ",");
+      return it.value.toFixed(2).replace(".", ",") + "×";
+    };
+    box.innerHTML = f.items.map(it => {
+      let extra = it.extra, v = fmtV(it), tag = "";
+      if (liveFut && it.key === "funding" && liveFut.funding != null) {
+        const mins = Math.max(0, Math.round((liveFut.next - Date.now() / 1000) / 60));
+        v = (liveFut.funding >= 0 ? "+" : "−") + Math.abs(liveFut.funding * 100).toFixed(4).replace(".", ",") + "%";
+        extra = `${extra.split(" · ")[1] || ""} · volgende funding over ${Math.floor(mins / 60)}u ${mins % 60}m`;
+        tag = '<span class="live-tag">● live</span>';
+      }
+      const cls = it.signal > 0 ? "pos" : it.signal < 0 ? "neg" : "";
+      const vc = it.signal > 0 ? "bull-t" : it.signal < 0 ? "bear-t" : "";
+      return `<div class="fut-item ${cls}"><div class="k">${it.name}${it.key === "funding" ? " (per 8u)" : ""}${tag}</div>
+        <div class="v ${vc}">${v}</div><div class="x">${extra}</div><div class="t">${it.text}</div></div>`;
+    }).join("");
+  }
+  async function refreshFutures() {
+    try {
+      const r = await fetch("https://www.okx.com/api/v5/public/funding-rate?instId=" + INST, { cache: "no-store" });
+      const fr = (await r.json()).data[0];
+      liveFut = { funding: +fr.fundingRate, next: +fr.fundingTime / 1000 };
+      if (active === "agent") fillFutures();
+    } catch (e) { console.warn("futures live", e); }
   }
 
   function select(label, push = true) {
@@ -692,6 +747,8 @@
     refreshTicker();
     setInterval(refreshTicker, 4000);
     setInterval(() => active && active !== "agent" && refreshLiveCandles(active), 10000);
+    refreshFutures();
+    setInterval(refreshFutures, 60000);
     // nieuwe voorspellingen ophalen (de data wordt periodiek opnieuw gegenereerd)
     setInterval(async () => {
       try {

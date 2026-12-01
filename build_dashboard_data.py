@@ -31,6 +31,7 @@ from btc_futures_forecast import (  # noqa: E402
     bar_to_timedelta, fetch_okx_candles, load_predictor, sample_paths, summarize,
 )
 from kronos_agent import analyze, range_block  # noqa: E402
+import futures_context  # noqa: E402
 
 HIST_FOR_RANGE = 1000  # candles voor de gekalibreerde ±5% kansen en de historische basiskans
 
@@ -151,6 +152,7 @@ def main():
         "order": [k for k in TIMEFRAMES if k in data["timeframes"]],
         "updated_at": int(datetime.now(timezone.utc).timestamp()),
     })
+    data["futures"] = futures_context.get()
     data["agent"] = analyze(data)
     data["agent"]["generated_at"] = data["updated_at"]
     print("\nAgent: " + data["agent"]["signal"])

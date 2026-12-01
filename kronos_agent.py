@@ -194,6 +194,21 @@ def analyze(data: dict) -> dict:
         conflict = (signal == "LONG-BIAS" and "bearish" in htf.values()) or \
                    (signal == "SHORT-BIAS" and "bullish" in htf.values())
         lines.append(f"Hogere timeframes: {htf_txt}" + (" — let op: tegen de intraday-bias in." if conflict else "."))
+    fut = data.get("futures")
+    if fut:
+        drivers = [i["text"] for i in fut["items"] if i["signal"] != 0]
+        f_dir = 1 if fut["score"] > 0 else -1 if fut["score"] < 0 else 0
+        k_dir = 1 if signal == "LONG-BIAS" else -1 if signal == "SHORT-BIAS" else 0
+        txt = f"Futures-context: {fut['label']} (score {fut['score']:+d})"
+        if f_dir and k_dir and f_dir != k_dir:
+            txt += " — gaat in tegen het Kronos-signaal"
+        elif f_dir and k_dir:
+            txt += " — bevestigt het Kronos-signaal"
+        txt += ". " + (" ".join(drivers) if drivers else "Geen uitgesproken positionering.")
+        lines.append(txt)
+        if fut.get("breakout_pressure"):
+            lines.append("Let op: veel open posities in combinatie met extreme positionering. De kans op een "
+                         "squeeze (en dus op een ±5%-beweging) is hoger dan de cijfers hieronder suggereren.")
     for hz in horizons:
         c, b = hz["cal"], hz["base"]
         nl = lambda x: f"{x:,.0f}".replace(",", ".")  # noqa: E731  (Nederlandse duizendtallen)
