@@ -282,6 +282,51 @@ vooral een terugkeer naar het gemiddelde (rangcorrelatie −0,90).
 Het dashboard toont 1D en 1W daarom als **context-tegels**: hoe ver de prijs van zijn gemiddelde afstaat, Kronos' getal
 met de vermelding "geen voorspelkracht", en wat er historisch gemiddeld gebeurde.
 
+### Agent-backtest: 181 momenten, dec 2025 – nov 2026
+
+`backtest_agent.py` (via de GitHub Action *Agent-backtest*) draaide de volledige dashboard-pijplijn om de 48 uur
+op historische momenten, zonder in de toekomst te kijken. Dat omvat Kronos-base, de consistentiecheck met
+64/128/256 candles, de gekalibreerde ±5%-kansen en het agent-signaal. De horizonten overlappen deels, dus de
+steekproef telt effectief als minder momenten dan 181.
+
+**Richting per timeframe** (over de eigen horizon):
+
+| | 15m | 30m | 1H | 4H |
+|---|---|---|---|---|
+| Richting goed, alle | 43% | 52% | 52% | 53% |
+| Richting goed, alleen consistente | 46% | 53% | 50% | 52% |
+| Werkelijk omhoog | 49% | 47% | 49% | 48% |
+
+**Agent-signaal → rendement daarna:**
+
+| Signaal | n | 24 uur gem. | 5 dagen gem. | Richting goed (5d) |
+|---|---|---|---|---|
+| LONG-BIAS | 19 | −0,60% | −3,83% | 26% |
+| NEUTRAAL | 59 | −0,21% | +0,15% | |
+| SHORT-BIAS | 103 | +0,02% | −0,21% | 54% |
+
+**±5%-kansen, Brier-score** (lager = beter):
+
+| Horizon / gebeurtenis | Werkelijk | Gekalibreerd | Kronos ruw | Historische basiskans |
+|---|---|---|---|---|
+| 24 uur, +5% geraakt | 3% | 0,034 | 0,034 | **0,033** |
+| 24 uur, −5% geraakt | 6% | 0,060 | 0,058 | **0,052** |
+| 24 uur, binnen de range | 91% | **0,074** | 0,073 | 0,080 |
+| 5 dagen, +5% geraakt | 25% | 0,231 | 0,268 | **0,187** |
+| 5 dagen, −5% geraakt | 24% | 0,273 | 0,288 | **0,196** |
+| 5 dagen, binnen de range | 52% | 0,280 | 0,283 | **0,250** |
+
+Conclusies:
+
+- **Geen voorspelkracht voor de richting.** Elke timeframe zit rond de 50%, en het consistentiefilter helpt niet.
+- **Het agent-signaal heeft geen edge.** LONG-BIAS werd in 5 dagen juist gevolgd door gemiddeld −3,8%, maar met
+  19 gevallen is dat ook geen bruikbaar contrair signaal. SHORT-BIAS (57% van de tijd) deed het als een munt.
+- **Voor de ±5%-kansen is de historische basiskans beter.** Op 24 uur zijn ze ongeveer gelijk. Op 5 dagen maakt
+  Kronos' richting de kansen slechter: de gekalibreerde kans op −5% was gemiddeld 42%, terwijl het in 24% van de
+  gevallen gebeurde.
+- Het oordeel "uitbraak omhoog waarschijnlijker" (5 dagen) werd 28 keer gegeven; 3 keer kwam +5% er ook als eerste.
+  Dat lijkt contrair, maar de steekproef is te klein en overlapt te veel om daarop te bouwen.
+
 ### Futures-signalen getest
 
 `futures_backtest.py` past dezelfde regels als het dashboard toe op alle gratis OKX-historie (funding okt–nov 2026,
