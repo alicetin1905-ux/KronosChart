@@ -216,6 +216,40 @@ Daarom staat de context nu standaard op **128 candles**. Let wel op twee dingen:
 - Op **1D en 1W** beslaan 128 candles maanden tot jaren, en dan speelt hetzelfde effect alsnog. Wantrouw
   vooral grote voorspellingen op de lange timeframes.
 
+### 1D walk-forward test: 158 vensters, mei 2020 – okt 2026
+
+Kronos-base, 128 dagcandles context, 30 dagen vooruit, een nieuw venster elke 15 dagen, 10 paden per venster
+(`python walk_forward.py --bar 1Dutc --models base --lookbacks 128 --pred-len 30 --windows 158 --step 15 --samples 10`).
+De horizonten overlappen, dus de steekproef telt effectief als ~80 onafhankelijke vensters.
+
+| Maatstaf | Kronos-base | Ter vergelijking |
+|---|---|---|
+| Richting na 30 dagen goed | 49% | altijd long: 57% |
+| Gem. absolute fout op de close na 30 dagen | 26,1% | "prijs blijft gelijk": 13,3% |
+| Werkelijke close binnen de 10–90% band | 11% | zou 80% moeten zijn |
+| Correlatie voorspelde ↔ werkelijke verandering | −0,11 (rang) | 0 = geen voorspelkracht |
+| Correlatie voorspelling ↔ afstand tot het 128d-gemiddelde | −0,98 (rang) | |
+
+| Kronos voorspelt over 30 dagen | n | Kronos gemiddeld | werkelijk gemiddeld | werkelijk omhoog | +20% gehaald |
+|---|---|---|---|---|---|
+| < −10% | 65 | −27,9% | +6,5% | 57% | 20% |
+| −10 tot 0% | 27 | −6,0% | +4,6% | 56% | 22% |
+| 0 tot +10% | 19 | +5,0% | −0,3% | 53% | 21% |
+| +10 tot +20% | 22 | +15,1% | +3,0% | 59% | 14% |
+| > +20% | 25 | +38,2% | +0,4% | 60% | 4% |
+
+Conclusies:
+
+- Op 1D is Kronos een **pure mean-reversion-machine**. De voorspelling is bijna volledig te verklaren uit hoe
+  ver de prijs onder of boven het gemiddelde van de context staat (rangcorrelatie −0,98).
+- Die terugkeer naar het gemiddelde **gebeurt in werkelijkheid nauwelijks binnen 30 dagen**. Bij voorspellingen
+  van meer dan +20% steeg BTC gemiddeld maar +0,4%, en +20% werd in 1 van de 25 gevallen gehaald.
+- **Situaties zoals nu** (laatste 30 dagen meer dan −15% en de prijs meer dan 10% onder het 128d-gemiddelde, 17 keer):
+  Kronos voorspelde gemiddeld +39%, en werkelijk werd het gemiddeld +3,3% (mediaan +3,0%). In 71% van die gevallen
+  ging de prijs omhoog (basis: 57%), maar met 17 gevallen is dat niet significant. +20% werd 1 keer gehaald (juli 2021).
+- Als puntvoorspelling is 1D **twee keer slechter dan "de prijs blijft gelijk"**, en de band is waardeloos.
+  Lees de 1D-tegel hooguit als "prijs staat ver onder/boven zijn gemiddelde", niet als doel.
+
 Doe een `--backtest` op verschillende momenten voordat je ergens op vertrouwt. Wil je het model echt
 op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo (`finetune_csv/`).
 
