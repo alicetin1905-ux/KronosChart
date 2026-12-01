@@ -11,6 +11,7 @@ candlestick/K-line data, AAAI 2026) toe op de **BTC-USDT perpetual futures** cha
   en **rood bij een bearish** Kronos-voorspelling. Hij toont de verwachte % verandering, het koersdoel, P(hoger)
   en of de live prijs sinds de start van de voorspelling met of tegen de voorspelling in beweegt (✓ / ✗).
   Klik op een tegel (of gebruik ← / →) om naar dat tabblad te gaan.
+- **Als app op je telefoon:** open het dashboard in Safari/Chrome en kies "Zet op beginscherm". Je krijgt het KronosChart-icoon en een volledig scherm zonder adresbalk.
 - **Alle tijden in Belgische tijd** (Europe/Brussels: UTC+1, in de zomer UTC+2), ongeacht de tijdzone van je toestel.
 - **Chart per tabblad** (TradingView Lightweight Charts) met live candles en volume van OKX (elke 10 s
   ververst), de Kronos-candles (mediaan), de mediane koerslijn en de 25–75% en 10–90% banden.
@@ -259,6 +260,8 @@ op BTC afstemmen, dan kun je het finetunen met de scripts in het originele repo 
 
 ```
 index.html                # live dashboard (15m … 1W), leest data/forecasts.js
+icons/                    # KronosChart-icoon (SVG + PNG's voor tabblad en beginscherm)
+manifest.webmanifest      # app-manifest: dashboard als app op het beginscherm van je telefoon
 build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
 kronos_agent.py           # agent: combineert alle timeframes, ±5% kansen (gekalibreerd/ruw/historisch)
 futures_context.py        # funding, open interest, long/short, taker-volume (OKX) als context voor de agent

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KronosChart">
+  <title>KronosChart</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171d2b"/>
+      <stop offset="1" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="cone" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f5a623" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f5a623" stop-opacity=".12"/>
+    </linearGradient>
+  </defs>
+  <!-- achtergrond -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#232a3b" stroke-width="12"/>
+  <g transform="translate(-12 0)">
+  <!-- verticale stam van de K: een candle met lont -->
+  <line x1="168" y1="104" x2="168" y2="408" stroke="#4da3ff" stroke-width="20" stroke-linecap="round"/>
+  <rect x="128" y="160" width="80" height="192" rx="14" fill="#4da3ff"/>
+  <!-- voorspellingskegel = de twee benen van de K -->
+  <path d="M222 256 L404 112 L404 400 Z" fill="url(#cone)"/>
+  <line x1="222" y1="256" x2="396" y2="118" stroke="#16c784" stroke-width="30" stroke-linecap="round"/>
+  <line x1="222" y1="256" x2="396" y2="394" stroke="#ea3943" stroke-width="30" stroke-linecap="round"/>
+  <!-- startpunt van de voorspelling -->
+  <circle cx="222" cy="256" r="22" fill="#e6e9ef"/>
+  </g>
+</svg>
