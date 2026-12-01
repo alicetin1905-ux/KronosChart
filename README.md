@@ -47,9 +47,27 @@ De eerste tegel (**Agent ±5%**) en het bijbehorende tabblad combineren alle tim
   positionering verschijnt **squeeze-druk**. Dit is context naast Kronos en verandert de kansen niet; de
   drempels zijn vuistregels, geen getrainde parameters. De funding rate ververst live in de browser.
 
+- **Consistentiefilter:** per timeframe draait Kronos-base met 64, 128 en 256 candles context (128 met 20
+  paden voor de chart, 64 en 256 met elk 10). Alleen als alle drie dezelfde richting geven, telt die timeframe
+  mee in het agent-signaal; anders draagt hij 0 bij en trekt hij het signaal richting NEUTRAAL. Tegels van
+  verdeelde timeframes hebben een gestippelde rand en ⚠ 2/3. Aanleiding: met alleen een andere contextlengte
+  sloeg de 4H-richting om van +19,5% naar −4,7%.
+- **Track record** (`track_record.py`): elke uurlijkse voorspelling wordt opgeslagen in `data/track_log.json`
+  (één per timeframe per nieuwe candle) en na afloop van de horizon automatisch nagekeken. Het agent-tabblad
+  toont per timeframe:
+  - hoe vaak de richting klopte, voor alle voorspellingen én alleen voor de consistente (dat test of het filter
+    helpt);
+  - de gemiddelde fout tegenover "prijs blijft gelijk";
+  - hoe vaak het agent-signaal (LONG/SHORT) na 24 uur klopte;
+  - de Brier-score van de ±5%-kansen: gekalibreerd, Kronos ruw en historisch (lager = beter).
+
+  De eerste uitslagen komen na 8 uur (15m), 1 dag (1H) en 5 dagen (4H); voor 1D en 1W duurt het weken.
+  Percentages blijven grijs tot er minstens 10 voorspellingen zijn nagekeken.
+
 ```bash
 python kronos_agent.py      # rapport in de terminal op basis van data/forecasts.json
 python futures_context.py   # alleen de futures-context
+python track_record.py      # track record tot nu toe
 ```
 
 Let op: de gekalibreerde kans neemt Kronos' richting over. Is die richting fout (en dat was in onze tests
@@ -202,6 +220,7 @@ index.html                # live dashboard (15m … 1W), leest data/forecasts.js
 build_dashboard_data.py   # Kronos-voorspellingen voor alle timeframes -> data/
 kronos_agent.py           # agent: combineert alle timeframes, ±5% kansen (gekalibreerd/ruw/historisch)
 futures_context.py        # funding, open interest, long/short, taker-volume (OKX) als context voor de agent
+track_record.py           # logt elke voorspelling en kijkt die na afloop na (data/track_log.json)
 btc_futures_forecast.py   # data ophalen (OKX), Kronos-inferentie, chart/CSV/JSON
 walk_forward.py           # evaluatie over meerdere historische vensters, modellen/contextlengtes naast elkaar
 .github/workflows/        # elk uur voorspellingen verversen en data/ naar main committen
