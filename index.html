@@ -63,6 +63,8 @@
   .live-dot.on { background: var(--bull); box-shadow: 0 0 0 0 rgba(22,199,132,.6); animation: pulse 2s infinite; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(22,199,132,.6);} 70% { box-shadow: 0 0 0 7px rgba(22,199,132,0);} 100% { box-shadow: 0 0 0 0 rgba(22,199,132,0);} }
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .clock { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; margin-left: auto; }
+  .clock + .price { margin-left: 0; }
 
   .tiles {
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
@@ -271,6 +273,7 @@
   <div class="brandrow">
     <div class="brand"><b>KronosChart</b><span>BTC-USDT perpetual · OKX</span></div>
     <div class="meta" id="meta">Kronos-base · laden…</div>
+    <div class="clock" id="clock" title="Belgische tijd">—</div>
     <div class="price" aria-live="polite">
       <span><span class="live-dot" id="liveDot" title="live verbinding"></span><span class="last" id="lastPrice">—</span></span>
       <span class="chg" id="chg24">—</span>
@@ -308,7 +311,21 @@
   const fmtP = v => v == null ? "—" : nf1.format(v);
   const fmtP0 = v => v == null ? "—" : nf0.format(v);
   const fmtPct = (v, d = 2) => v == null ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d).replace(".", ",") + "%";
-  const dtf = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // Alle tijden in Belgische tijd (Europe/Brussels: UTC+1, zomertijd UTC+2), ongeacht het apparaat.
+  const TZ = "Europe/Brussels";
+  const dtf = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const tzParts = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+  const tzOffCache = new Map();
+  const tzOffset = t => {               // seconden voorsprong van Brussel op UTC op moment t
+    const key = Math.floor(t / 3600);
+    if (tzOffCache.has(key)) return tzOffCache.get(key);
+    const p = Object.fromEntries(tzParts.formatToParts(new Date(key * 3600000)).map(x => [x.type, +x.value || 0]));
+    const off = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000 - key * 3600;
+    tzOffCache.set(key, off);
+    return off;
+  };
+  const tzLabel = () => "Belgische tijd (UTC+" + Math.round(tzOffset(Date.now() / 1000) / 3600) + ")";
+  const clockFmt = new Intl.DateTimeFormat("nl-NL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const fmtT = s => dtf.format(new Date(s * 1000));
   const ago = s => {
     const d = Math.max(0, Date.now() / 1000 - s);
@@ -325,8 +342,8 @@
     const w = Math.round(d / 7);
     return w + (w === 1 ? " week" : " weken");
   };
-  // lightweight-charts toont tijden als UTC: verschuif naar lokale tijd
-  const lt = t => t - new Date(t * 1000).getTimezoneOffset() * 60;
+  // lightweight-charts toont tijden als UTC: verschuif naar Belgische tijd
+  const lt = t => t + tzOffset(t);
 
   let DATA = null;
   let active = null;
@@ -1026,7 +1043,7 @@
       return `<tr><td>${r.name}</td><td>${r.n}</td><td class="main ${r.n >= t.min_n ? (win ? "bull-t" : "bear-t") : ""}">${f(r.brier_cal)}</td>
         <td>${f(r.brier_raw)}</td><td class="dim">${f(r.brier_base)}</td></tr>`;
     }).join("");
-    const since = t.since ? new Date(t.since * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) : "—";
+    const since = t.since ? new Date(t.since * 1000).toLocaleDateString("nl-NL", { timeZone: TZ, day: "numeric", month: "short" }) : "—";
     box.innerHTML = `
       <div class="tr-grid">
         <div>
@@ -1136,9 +1153,16 @@
     }
   }
 
+  function updateClock() {
+    const ck = document.getElementById("clock");
+    if (ck) { ck.textContent = clockFmt.format(new Date()) + " BE"; ck.title = tzLabel(); }
+  }
+  setInterval(updateClock, 10000);
+
   function renderMeta() {
     document.getElementById("meta").textContent =
-      `${DATA.model} · voorspellingen bijgewerkt ${ago(DATA.updated_at)} · tijden lokaal`;
+      `${DATA.model} · voorspellingen bijgewerkt ${ago(DATA.updated_at)} · tijden: ${tzLabel()}`;
+    updateClock();
   }
 
   // ---------------------------------------------------------------- start
