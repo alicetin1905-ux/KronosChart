@@ -705,6 +705,7 @@
             <span class="seg" role="group" aria-label="Horizon" id="ag-seg"></span></h3>
           <div class="legend ag-legend">
             <span><i style="background:var(--bull)"></i>live candles</span>
+            <span><i style="background:var(--fc);opacity:.75"></i>Kronos candles (mediaan)</span>
             <span><i style="background:var(--fc);height:3px"></i>agent-mediaan</span>
             <span><i class="sw-inner"></i>25–75%</span>
             <span><i class="sw-outer"></i>10–90%</span>
@@ -948,10 +949,16 @@
         return r;
       },
     });
+    // voorspellende Kronos-candles (mediaan), zoals op de timeframe-grafieken
+    const fc = chart.addCandlestickSeries({
+      upColor: "rgba(77,163,255,.55)", downColor: "rgba(176,124,255,.55)",
+      borderUpColor: C.fc, borderDownColor: C.fc2, wickUpColor: C.fc, wickDownColor: C.fc2,
+      priceLineVisible: false, lastValueVisible: false,
+    });
     const median = chart.addLineSeries({
       color: C.fc, lineWidth: 3, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: "agent",
     });
-    agentChart = { chart, candles, volume, median, p90, p75, p25, p10, e90, e10, lines: [], tf: null, fitted: false, live: false };
+    agentChart = { chart, candles, volume, fc, median, p90, p75, p25, p10, e90, e10, lines: [], tf: null, fitted: false, live: false };
   }
 
   function setAgentHistory(rows) {
@@ -992,6 +999,7 @@
     const path = tf && tf.range && tf.range.cal && tf.range.cal.path;
     if (c.tf !== h.tf) { c.tf = h.tf; c.fitted = false; c.live = false; }
     const badge = document.getElementById("ag-chart-badge");
+    c.fc.setData(tf.forecast.map(f => ({ time: lt(f[0]), open: f[1], high: f[2], low: f[3], close: f[4] })));
     if (!path) {
       badge.innerHTML = "De voorspellingskegel verschijnt na de volgende update van de data.";
       [c.p90, c.p75, c.p25, c.p10, c.e90, c.e10, c.median].forEach(s => s.setData([]));
